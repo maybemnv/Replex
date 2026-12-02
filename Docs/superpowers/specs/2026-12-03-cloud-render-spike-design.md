@@ -28,7 +28,7 @@ The implementation uses approach 2 because it is the smallest reversible proof o
 
 ## Design
 
-`src/cloud-render-v2.ts` defines a strict bundle containing a frozen render job, immutable object references, and bounded media bytes. The worker resolves object references into a private temporary workspace, runs the existing render execution function, and removes the workspace after the terminal result. The bundle and result schemas reject absolute paths, credentials, and mismatched hashes.
+`src/cloud-render-v2.ts` defines a strict bundle containing a frozen transport render job, immutable object references, and bounded media bytes. The worker resolves object references into a private temporary workspace, creates a worker-local job with relative asset references, runs the existing render execution function, and removes the workspace after the terminal result. The transport job hash and worker job hash are both retained so the reference rebasing is explicit. The bundle and result validation reject absolute paths, credentials, and mismatched hashes.
 
 The end-to-end test uses an existing deterministic media fixture, builds a composition job from a project, stores the source bytes in an in-memory object store, executes the worker, and checks output probe, source revision hash, render job hash, and verification status. The test also checks that the bundle contains no host path and that worker cleanup removes staged data.
 
