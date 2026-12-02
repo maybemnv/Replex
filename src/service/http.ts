@@ -168,7 +168,7 @@ export class LocalExecutorServer {
       await this.route(request, response);
     } catch (error) {
       const result = safeError(error);
-      if (error instanceof HttpInputError && error.status === 413) response.setHeader("connection", "close");
+      if (error instanceof HttpInputError && error.closeConnection) response.setHeader("connection", "close");
       sendJson(response, result.status, result.body);
     } finally {
       this.activeRequests -= 1;
@@ -316,7 +316,7 @@ async function readJson(request: IncomingMessage): Promise<unknown> {
   }
   const declared = Number(request.headers["content-length"] ?? 0);
   if (!Number.isFinite(declared) || declared < 0 || declared > MAX_REQUEST_BYTES) {
-    throw new HttpInputError(413, "The request body exceeds the local service limit.");
+    throw new HttpInputError(413, "The request body exceeds the local service limit.", true);
   }
   const chunks: Buffer[] = [];
   let size = 0;
@@ -324,7 +324,11 @@ async function readJson(request: IncomingMessage): Promise<unknown> {
   for await (const chunk of request.iterator({ destroyOnReturn: false })) {
     const data = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
     size += data.length;
-    if (size > MAX_REQUEST_BYTES) throw new HttpInputError(413, "The request body exceeds the local service limit.");
+    if (size > MAX_REQUEST_BYTES) {
+      // Drain streamed uploads so Node can flush the bounded response without resetting the client socket.
+      request.resume();
+      throw new HttpInputError(413, "The request body exceeds the local service limit.");
+    }
     chunks.push(data);
   }
   try { return JSON.parse(Buffer.concat(chunks).toString("utf8")) as unknown; }
@@ -340,7 +344,7 @@ function queryInteger(value: string | null, fallback: number, minimum: number, m
 }
 
 class HttpInputError extends Error {
-  constructor(readonly status: number, message: string) { super(message); }
+  constructor(readonly status: number, message: string, readonly closeConnection = false) { super(message); }
 }
 
 function serviceError(code: ContractError["code"], message: string, retryable: boolean): unknown {
