@@ -205,7 +205,6 @@ export async function withLocalAssetV2<T>(
     if (timeoutSignal.aborted) fail("IMPORT_TIMEOUT", "local import exceeded its 60 second limit");
     fail("IMPORT_CANCELLED", "local import was cancelled");
   };
-  checkActive();
   const entry = authorizedSources.get(source);
   if (!entry || entry.consumed) fail("SOURCE_NOT_AUTHORIZED", "authorized source handle is invalid or already used");
   entry.consumed = true;
