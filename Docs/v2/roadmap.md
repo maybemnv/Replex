@@ -6,7 +6,7 @@
 
 ## Invite-only local demo preparation (21 October 2026)
 
-**Latest validation:** The final demo branch passed its build and all 455 tests across 64 files. The actual `npm run demo -- --once` exported a six-second 1920×1080 H.264 MP4, stopped the executor, and left a discoverable project. The current `main` branch adds the cloud portability harness and its focused parity tests; those four tests pass on the configured Mac toolchain. A configured full-suite rerun reached 457/459 tests, with two timing-sensitive pre-existing failures still open. Exact demo results, tool versions, earlier failures, and evidence hashes are recorded in [local demo validation](local-demo-validation.md).
+**Latest validation:** The final demo branch passed its build and all 455 tests across 64 files. The actual `npm run demo -- --once` exported a six-second 1920×1080 H.264 MP4, stopped the executor, and left a discoverable project. The current `main` branch adds the cloud portability harness and its focused parity tests; those four tests pass on the configured Mac toolchain. A configured full-suite rerun reached 458/459 tests with no unhandled errors; one pre-existing `fs.watch` timing test remains open. Exact demo results, tool versions, earlier failures, and evidence hashes are recorded in [local demo validation](local-demo-validation.md).
 
 The V2 local POC is technically complete through Gate E. Gate D is **deferred, not waived**: independent human review and correction-time evidence remain required. Demo preparation does not authorize production or establish live-model quality.
 
