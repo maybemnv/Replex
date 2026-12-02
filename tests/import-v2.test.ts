@@ -291,6 +291,8 @@ describe("V2 local asset import", () => {
     controller.abort();
     await expect(importLocalAssetV2(original, projectRoot, source, { signal: controller.signal }))
       .rejects.toMatchObject({ code: "IMPORT_CANCELLED" });
+    await expect(importLocalAssetV2(original, projectRoot, source, { signal: controller.signal }))
+      .rejects.toMatchObject({ code: "SOURCE_NOT_AUTHORIZED" });
     expect(JSON.stringify(original)).toBe(before);
     expect(await entries(join(projectRoot, ".replex-staging"))).toEqual([]);
 
