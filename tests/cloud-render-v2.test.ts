@@ -84,5 +84,12 @@ describe("cloud render portability", () => {
     expect(result.outputRef).toMatch(/^object:\/\//);
     expect(result.bundleHash).toMatch(/^[a-f0-9]{64}$/);
     expect(await readdir(workerParent)).toEqual([]);
+
+    await expect(executeCloudRenderBundle(bundle, {
+      ffmpegPath: "/missing/replex-ffmpeg",
+      ffprobePath,
+      workerParentRoot: workerParent,
+    })).rejects.toThrow();
+    expect(await readdir(workerParent)).toEqual([]);
   }, 300_000);
 });
