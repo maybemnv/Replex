@@ -28,6 +28,17 @@ describe("cloud render portability", () => {
     }, [{ assetId: "asset-video", ref: "object://replex/asset-video.mp4", sha256: "d".repeat(64), bytes: Buffer.from("source") }])).toThrow();
   });
 
+  it("rejects object bytes whose digest does not match the job handle", () => {
+    expect(() => createCloudRenderBundle({
+      jobVersion: 2,
+      projectId: "project-cloud",
+      sourceRevisionId: "revision-cloud",
+      sourceRevisionHash: "a".repeat(64),
+      assetInputs: [{ assetId: "asset-video", handle: { assetId: "asset-video", sha256: "b".repeat(64), ref: "object://replex/asset-video.mp4" }, kind: "video", source: { hasAudio: false } }],
+      jobHash: "c".repeat(64),
+    }, [{ assetId: "asset-video", ref: "object://replex/asset-video.mp4", sha256: "b".repeat(64), bytes: Buffer.from("source") }])).toThrow(/hash mismatch/);
+  });
+
   it.skipIf(!mediaAvailable)("executes a verified render in a cleaned worker workspace", async () => {
     const fixture = await projectWithClip(roots, "replex-cloud-render");
     const workerParent = await mkdtemp(join(tmpdir(), "replex-cloud-worker-parent-"));
