@@ -4,10 +4,11 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": "^22.12.0 || ^24.0.0 || >=26.0.0"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json --noEmit",
+    "check": "npm run build && npm run demo -- --check && npm test && npm audit",
     "test": "vitest run",
     "test:watch": "vitest",
     "cli": "tsx src/cli.ts",
@@ -20,12 +21,12 @@
   "dependencies": {
     "@playwright/test": "^1.55.0",
     "openai": "^7.10.0",
-    "zod": "^4.1.5"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.15.0",
     "tsx": "^4.19.2",
     "typescript": "^5.8.3",
-    "vitest": "^3.2.4"
+    "vitest": "^5.1.2"
   }
 }
