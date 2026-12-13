@@ -1,9 +1,17 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { spawnSync } from "node:child_process";
 import { startDemoFixture } from "../src/demo/fixture.js";
 import { createDemoScriptedModel } from "../src/demo/scripted-model.js";
 import { checkDemoPrerequisites } from "../src/demo/preflight.js";
 import { CaptureDestinationPolicy } from "../src/capture-network-policy.js";
 import type { V2AgentModelRequest } from "../src/agent-v2.js";
+import { resolveRenderFont } from "../src/render.js";
+import { ffmpegPath, ffprobePath, mediaAvailable } from "./media.js";
+
+vi.mock("node:child_process", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:child_process")>();
+  return { ...actual, spawnSync: vi.fn(actual.spawnSync) };
+});
 
 describe("local demo components", () => {
   let fixture: Awaited<ReturnType<typeof startDemoFixture>> | undefined;
@@ -38,5 +46,25 @@ describe("local demo components", () => {
   it("reports unsupported Node and missing media tools before starting any services", () => {
     expect(() => checkDemoPrerequisites({ nodeVersion: "18.19.1" })).toThrow("Node.js 22");
     expect(() => checkDemoPrerequisites({ ffmpegPath: "/nonexistent/replex-demo-ffmpeg" })).toThrow("REPLEX_FFMPEG_PATH");
+  });
+  it.skipIf(!mediaAvailable)("rejects a version-compatible FFmpeg build without drawtext", async () => {
+    const actual = await vi.importActual<typeof import("node:child_process")>("node:child_process");
+    vi.mocked(spawnSync).mockImplementation((...args: Parameters<typeof spawnSync>) => {
+      const result = actual.spawnSync(...args);
+      if (args[1]?.includes("-filters") && typeof result.stdout === "string") {
+        result.stdout = result.stdout.split("\n").filter((line) => !/\bdrawtext\b/.test(line)).join("\n");
+      }
+      return result;
+    });
+    try {
+      expect(() => checkDemoPrerequisites({ ffmpegPath, ffprobePath })).toThrow("drawtext");
+    } finally {
+      vi.mocked(spawnSync).mockImplementation(actual.spawnSync);
+    }
+  });
+  it("rejects an unavailable explicitly configured font", () => {
+    vi.stubEnv("REPLEX_FONT_FILE", "/nonexistent/replex-configured-font.ttf");
+    try { expect(() => resolveRenderFont()).toThrow("REPLEX_FONT_FILE"); }
+    finally { vi.unstubAllEnvs(); }
   });
 });
