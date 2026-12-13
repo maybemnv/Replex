@@ -27,6 +27,17 @@ export function checkDemoPrerequisites(options: { nodeVersion?: string; ffmpegPa
     if (release ? Number(release[1]) < 9 : !filter || Number(filter[1]) < 12) throw new Error("Demo needs FFmpeg/ffprobe 9 or a compatible development build; older system builds are unsupported.");
     versions.push(text.split("\n")[0]!);
   }
+  const capabilities = [
+    ["filters", ["color", "anullsrc", "trim", "setpts", "fps", "scale", "format", "rotate", "colorchannelmixer", "overlay", "setsar", "split", "xfade", "concat", "drawtext", "crop", "atrim", "asetpts", "atempo", "volume", "apad", "afade", "adelay", "amix", "zoompan", "pad", "xstack", "select", "showinfo", "silencedetect", "volumedetect", "loudnorm"]],
+    ["encoders", ["libx264", "libvpx-vp9", "aac", "png", "mjpeg"]],
+  ] as const;
+  for (const [kind, required] of capabilities) {
+    const run = spawnSync(ffmpegPath, ["-hide_banner", `-${kind}`], { shell: false, windowsHide: true, encoding: "utf8", timeout: 10_000, maxBuffer: 1024 * 1024 });
+    if (run.error || run.status !== 0) throw new Error(`Demo could not inspect FFmpeg ${kind}; check REPLEX_FFMPEG_PATH.`);
+    const available = new Set(run.stdout.split("\n").map((line) => line.trim().split(/\s+/)[1]));
+    const missing = required.filter((name) => !available.has(name));
+    if (missing.length) throw new Error(`Demo needs FFmpeg ${kind}: ${missing.join(", ")}. Configure REPLEX_FFMPEG_PATH with a full build.`);
+  }
   try { accessSync(chromium.executablePath(), constants.X_OK); }
   catch { throw new Error("Demo needs bundled Chromium. Run: npx playwright install chromium"); }
   try { accessSync(resolveRenderFont().file, constants.R_OK); }
