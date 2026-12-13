@@ -5,6 +5,7 @@ import { chmod, lstat, mkdir, realpath, rm, stat, writeFile } from "node:fs/prom
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { z } from "zod";
 import { canonicalJson } from "./canonical-json.js";
+import { resolvePlatformPath } from "./local-path.js";
 import { semanticHashV2 } from "./operations-v2.js";
 import { AssetHandleSchema, CameraPushMotionPresetSchema, ProjectV2Schema, type AssetHandle, type ProjectV2 } from "./schema-v2.js";
 
@@ -205,7 +206,7 @@ async function checkedSourcePath(rootInput: string, resolved: MotionResolvedAsse
   if (!resolved || resolved.assetId !== expected.assetId || resolved.sha256 !== expected.sha256 || resolved.ref !== expected.ref) throw new Error("authorized motion source handle was not resolved for this job");
   const root = await realpath(rootInput);
   const pathRef = resolve(root, ...expected.ref.replace(/\\/g, "/").split("/"));
-  const path = resolve(resolved.path);
+  const path = await resolvePlatformPath(resolved.path);
   if (!pathInside(root, pathRef) || pathRef !== path || !pathInside(root, path)) throw new Error("authorized motion source escapes the project root");
   const [realFile, fileInfo, linkInfo] = await Promise.all([realpath(path), stat(path), lstat(path)]);
   if (!pathInside(root, realFile) || !fileInfo.isFile() || linkInfo.isSymbolicLink() || linkInfo.nlink !== 1) throw new Error("authorized motion source is not a regular project media file");

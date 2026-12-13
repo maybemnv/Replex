@@ -173,6 +173,7 @@ export class LocalProjectService {
     if (!source) throw new LocalImportError("UPLOAD_INTERRUPTED", "the authorized source handle was lost during restart");
     let committed: OperationBatchResult | undefined;
     const imported = await importLocalAssetV2(currentProject, await this.store.projectRoot(request.projectId), source, {
+      ...this.media,
       signal,
       commit: async (prepared) => {
         const batch = {

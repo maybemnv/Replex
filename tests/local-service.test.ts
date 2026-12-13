@@ -339,8 +339,9 @@ describe("LocalProjectService", () => {
       writeJsonAtomic(path: string, value: unknown, storageRoot: string): Promise<void>;
     };
     const writeJsonAtomic = internals.writeJsonAtomic.bind(store);
+    const canonicalProjectPath = join(await store.projectRoot(created.projectId), "project.json");
     const failProjectPublish = vi.spyOn(internals, "writeJsonAtomic").mockImplementation(async (path, value, storageRoot) => {
-      if (path === projectPath(workspaceRoot!, created.projectId)) {
+      if (path === canonicalProjectPath) {
         throw new LocalProjectStoreError("STORAGE_FAILED", "simulated recovered project pointer failure");
       }
       await writeJsonAtomic(path, value, storageRoot);

@@ -8,7 +8,7 @@ import { LocalExecutor } from "../src/service/executor.js";
 import { LocalProjectService } from "../src/service/local.js";
 import { LocalProjectStore } from "../src/service/project-store.js";
 import { authorizeLocalImport, importLocalAssetV2, LocalImportError } from "../src/import-v2.js";
-import { ffmpegPath, mediaAvailable } from "./media.js";
+import { ffmpegPath, ffprobePath, mediaAvailable } from "./media.js";
 
 describe("local asset import jobs", () => {
   let roots: string[] = [];
@@ -18,18 +18,50 @@ describe("local asset import jobs", () => {
     roots = [];
   });
 
-  async function setup() {
+  async function setup(media?: { ffmpegPath?: string; ffprobePath?: string }) {
     const workspace = await mkdtemp(join(tmpdir(), "replex-v2-702-workspace-"));
     const sourceRoot = await mkdtemp(join(tmpdir(), "replex-v2-702-source-"));
     roots.push(workspace, sourceRoot);
     const sourcePath = join(sourceRoot, "fixture.mp4");
     const fixture = spawnSync(ffmpegPath, ["-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=160x90:rate=8:duration=1", "-c:v", "libx264", "-pix_fmt", "yuv420p", sourcePath], { windowsHide: true, shell: false, timeout: 30_000 });
     expect(fixture.status, fixture.stderr?.toString()).toBe(0);
-    const executor = new LocalExecutor({ workspaceRoot: workspace });
+    const executor = new LocalExecutor({ workspaceRoot: workspace, media });
     await executor.start();
     const project = await executor.createProject({ contractVersion: "v1", idempotencyKey: "create-import-project", name: "Import job" });
     return { executor, project, sourceRoot, sourcePath };
   }
+
+  it.skipIf(!mediaAvailable)("honors configured import tools instead of falling back to the environment", async () => {
+    const { executor, project, sourceRoot, sourcePath } = await setup({ ffprobePath: "/nonexistent/replex-configured-ffprobe" });
+    try {
+      const source = await executor.authorizeLocalImport(sourcePath, [sourceRoot]);
+      const submitted = await executor.submitImportAsset({
+        contractVersion: "v1", idempotencyKey: "configured-import-tools", projectId: project.projectId,
+        baseRevisionId: project.revisionId, source: { kind: "local_token", ref: source.token }, declaredFilename: source.filename,
+      });
+      expect(await executor.waitForJob(submitted.id, 30_000)).toMatchObject({ state: "failed" });
+      expect((await executor.openProject({ contractVersion: "v1", idempotencyKey: "configured-import-open", projectId: project.projectId, revisionId: project.revisionId })).assets).toHaveLength(0);
+    } finally {
+      await executor.stop();
+    }
+  }, 60_000);
+
+  it.skipIf(!mediaAvailable)("imports with explicit tools when environment fallbacks are unusable", async () => {
+    const { executor, project, sourceRoot, sourcePath } = await setup({ ffmpegPath, ffprobePath });
+    vi.stubEnv("REPLEX_FFMPEG_PATH", "/nonexistent/replex-fallback-ffmpeg");
+    vi.stubEnv("REPLEX_FFPROBE_PATH", "/nonexistent/replex-fallback-ffprobe");
+    try {
+      const source = await executor.authorizeLocalImport(sourcePath, [sourceRoot]);
+      const submitted = await executor.submitImportAsset({
+        contractVersion: "v1", idempotencyKey: "explicit-import-tools", projectId: project.projectId,
+        baseRevisionId: project.revisionId, source: { kind: "local_token", ref: source.token }, declaredFilename: source.filename,
+      });
+      expect(await executor.waitForJob(submitted.id, 30_000)).toMatchObject({ state: "succeeded" });
+    } finally {
+      vi.unstubAllEnvs();
+      await executor.stop();
+    }
+  }, 60_000);
 
   it.skipIf(!mediaAvailable)("imports deterministic media through the service and publishes one asset revision", async () => {
     const { executor, project, sourceRoot, sourcePath } = await setup();

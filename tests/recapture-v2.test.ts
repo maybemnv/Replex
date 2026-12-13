@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { normalFlow } from "../fixtures/apps/normal/flow.js";
@@ -211,6 +211,20 @@ describe("V2 selective browser recapture", () => {
     await expect(recaptureBrowserSceneV2(store, { ...request, capture: forgedPath }, { ffmpegPath, ffprobePath, captureRoots: [join(root, "runs")] }))
       .rejects.toMatchObject({ code: "SOURCE_NOT_AUTHORIZED" });
 
+    const linkedLogs = join(root, "linked-logs");
+    await symlink(dirname(capture.logs.actionsPath), linkedLogs, "junction");
+    const aliasedLogs = structuredClone(capture);
+    aliasedLogs.logs.actionsPath = join(linkedLogs, "actions.jsonl");
+    await expect(recaptureBrowserSceneV2(store, { ...request, capture: aliasedLogs }, { ffmpegPath, ffprobePath, captureRoots: [join(root, "runs")] }))
+      .rejects.toMatchObject({ code: "SCENE_INVALID" });
+
+    const linkedCaptures = join(root, "linked-captures");
+    await symlink(dirname(capture.captures[0]!.sourcePath), linkedCaptures, "junction");
+    const aliasedScene = structuredClone(capture);
+    aliasedScene.captures[0]!.sourcePath = join(linkedCaptures, `${Buffer.from("apply-filter").toString("hex")}.webm`);
+    await expect(recaptureBrowserSceneV2(store, { ...request, capture: aliasedScene }, { ffmpegPath, ffprobePath, captureRoots: [join(root, "runs")] }))
+      .rejects.toMatchObject({ code: "SOURCE_NOT_AUTHORIZED" });
+
     const wrongHash = structuredClone(capture);
     wrongHash.captures[0]!.sha256 = "0".repeat(64);
     await expect(recaptureBrowserSceneV2(store, { ...request, capture: wrongHash }, { ffmpegPath, ffprobePath, captureRoots: [join(root, "runs")] }))
@@ -281,13 +295,14 @@ describe("V2 selective browser recapture", () => {
     const capture = await captureResult(join(root, "runs"), newVideoPath);
     const projectRoot = projectDirectory(root, project.projectId);
     const revisionRoot = join(projectRoot, "revisions");
+    const projectPointer = join(await store.projectRoot(project.projectId), "project.json");
     const writeJsonAtomic = (store as unknown as {
       writeJsonAtomic(path: string, value: unknown, storageRoot: string): Promise<void>;
     }).writeJsonAtomic.bind(store);
     const writeProjectFailure = vi.spyOn(store as unknown as {
       writeJsonAtomic(path: string, value: unknown, storageRoot: string): Promise<void>;
     }, "writeJsonAtomic").mockImplementation(async (path, value, storageRoot) => {
-      if (path === join(projectRoot, "project.json")) throw new Error("simulated final project pointer failure");
+      if (path === projectPointer) throw new Error("simulated final project pointer failure");
       await writeJsonAtomic(path, value, storageRoot);
     });
 
