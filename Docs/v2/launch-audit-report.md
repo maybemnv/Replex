@@ -1,5 +1,7 @@
 # Replex V2 launch audit
 
+Subsequent local fixes and remaining gates are recorded in the [13 December remediation report](audit-remediation.md). This document preserves the original audit snapshot.
+
 6 December 2026. Read-only engineering and product audit. No production authorization, formal Gate G decision, fixes, commits, remote writes, paid model calls or provisioning.
 
 ## Executive verdict
