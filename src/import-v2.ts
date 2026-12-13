@@ -4,6 +4,7 @@ import { chmod, link, lstat, mkdir, mkdtemp, open, realpath, rm, rmdir, stat, un
 import { basename, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { spawn } from "node:child_process";
 import type { FileHandle } from "node:fs/promises";
+import { canonicalJson } from "./canonical-json.js";
 import { applyOperationBatch, type OperationLogRecord } from "./operations-v2.js";
 import { MediaAssetSchema, MediaProbeV2Schema, ProjectV2Schema, type AssetType, type MediaAsset, type MediaProbeV2, type ProjectV2 } from "./schema-v2.js";
 
@@ -190,6 +191,43 @@ export async function importLocalAssetV2(
   }, options);
 }
 
+export async function withLocalAssetsV2<T>(
+  projectRoot: string,
+  sources: readonly { source: AuthorizedLocalImport; buildAsset: (facts: LocalAssetFacts) => MediaAsset }[],
+  publish: (assets: MediaAsset[]) => Promise<T>,
+  options: LocalImportOptions = {},
+): Promise<T> {
+  const timeoutSignal = AbortSignal.timeout(IMPORT_TIMEOUT_MS);
+  const signal = options.signal ? AbortSignal.any([options.signal, timeoutSignal]) : timeoutSignal;
+  const checkActive = (): void => {
+    if (!signal.aborted) return;
+    fail(timeoutSignal.aborted ? "IMPORT_TIMEOUT" : "IMPORT_CANCELLED", "local asset batch was cancelled or exceeded its time limit");
+  };
+  try {
+    const root = await checkedProjectRoot(projectRoot);
+    const lockRoot = process.platform === "win32" ? root.toLowerCase() : root;
+    const heldLocks = new Set<string>();
+    const assets: MediaAsset[] = [];
+    const next = async (index: number): Promise<T> => {
+      checkActive();
+      if (index === sources.length) return publish(assets);
+      const { source, buildAsset } = sources[index]!;
+      return withLocalAsset(root, source, buildAsset, async (asset) => {
+        assets.push(asset);
+        return next(index + 1);
+      }, { ...options, signal }, heldLocks);
+    };
+    return await withLock(`batch|${lockRoot}`, () => next(0), signal, checkActive);
+  } catch (error) {
+    if (timeoutSignal.aborted && error instanceof LocalImportError && error.code === "IMPORT_CANCELLED") {
+      fail("IMPORT_TIMEOUT", "local asset batch exceeded its 60 second limit");
+    }
+    throw error;
+  } finally {
+    await Promise.all(sources.map(({ source }) => closeAuthorizedLocalImport(source)));
+  }
+}
+
 /** Internal shared import transaction; the callback runs while the content-address lock is held. */
 export async function withLocalAssetV2<T>(
   projectRoot: string,
@@ -197,6 +235,17 @@ export async function withLocalAssetV2<T>(
   buildAsset: (facts: LocalAssetFacts) => MediaAsset,
   publish: (asset: MediaAsset) => Promise<T>,
   options: LocalImportOptions = {},
+): Promise<T> {
+  return withLocalAsset(projectRoot, source, buildAsset, publish, options);
+}
+
+async function withLocalAsset<T>(
+  projectRoot: string,
+  source: AuthorizedLocalImport,
+  buildAsset: (facts: LocalAssetFacts) => MediaAsset,
+  publish: (asset: MediaAsset) => Promise<T>,
+  options: LocalImportOptions,
+  heldLocks?: Set<string>,
 ): Promise<T> {
   const timeoutSignal = AbortSignal.timeout(IMPORT_TIMEOUT_MS);
   const signal = options.signal ? AbortSignal.any([options.signal, timeoutSignal]) : timeoutSignal;
@@ -245,7 +294,7 @@ export async function withLocalAssetV2<T>(
     const assetRelativePath = `media/assets/${staged.sha256}`;
     const lockRoot = process.platform === "win32" ? canonicalProjectRoot.toLowerCase() : canonicalProjectRoot;
     const lockKey = `${lockRoot}|${staged.sha256}`;
-    return await withLock(lockKey, async () => {
+    const publishValidated = async (): Promise<T> => {
       const assetRoot = await ensureDirectory(canonicalProjectRoot, ["media", "assets"]);
       const finalPath = join(assetRoot, staged.sha256);
       checkActive();
@@ -266,7 +315,8 @@ export async function withLocalAssetV2<T>(
           importedAt: new Date().toISOString(),
         }));
         const typeMatches = asset.type === media.type || (media.type === "uploaded_video" && asset.type === "browser_capture");
-        if (asset.path !== assetRelativePath || asset.sha256 !== staged.sha256 || !typeMatches) {
+        if (asset.path !== assetRelativePath || asset.sha256 !== staged.sha256 || !typeMatches
+          || canonicalJson(asset.probe) !== canonicalJson(media.probe)) {
           fail("STORAGE_FAILED", "asset metadata does not match validated media bytes");
         }
         publishing = true;
@@ -275,7 +325,13 @@ export async function withLocalAssetV2<T>(
         if (promotion.created) await removePromoted(finalPath);
         throw error;
       }
-    }, checkActive);
+    };
+    if (heldLocks?.has(lockKey)) return await publishValidated();
+    return await withLock(lockKey, async () => {
+      heldLocks?.add(lockKey);
+      try { return await publishValidated(); }
+      finally { heldLocks?.delete(lockKey); }
+    }, signal, checkActive);
   } catch (error) {
     if (publishing) throw error;
     if (signal.aborted) checkActive();
@@ -605,17 +661,31 @@ async function removePromoted(path: string): Promise<void> {
   });
 }
 
-async function withLock<T>(key: string, action: () => Promise<T>, checkActive: () => void): Promise<T> {
+async function withLock<T>(key: string, action: () => Promise<T>, signal: AbortSignal, checkActive: () => void): Promise<T> {
   const previous = hashLocks.get(key) ?? Promise.resolve();
   let release!: () => void;
-  const current = new Promise<void>((resolveLock) => { release = resolveLock; });
+  const gate = new Promise<void>((resolveLock) => { release = resolveLock; });
+  const current = previous.then(() => gate);
   hashLocks.set(key, current);
-  await previous;
+  void current.then(() => {
+    if (hashLocks.get(key) === current) hashLocks.delete(key);
+  });
   try {
+    await new Promise<void>((resolveWait, rejectWait) => {
+      const onAbort = (): void => {
+        try { checkActive(); }
+        catch (error) { rejectWait(error); }
+      };
+      signal.addEventListener("abort", onAbort, { once: true });
+      void previous.then(() => {
+        signal.removeEventListener("abort", onAbort);
+        resolveWait();
+      });
+      if (signal.aborted) onAbort();
+    });
     checkActive();
     return await action();
   } finally {
     release();
-    if (hashLocks.get(key) === current) hashLocks.delete(key);
   }
 }

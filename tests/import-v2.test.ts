@@ -3,11 +3,11 @@ import { link, mkdtemp, mkdir, open, readFile, readdir, rm, stat, symlink, unlin
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { mediaAvailable, ffmpegPath, ffprobePath } from "./media.js";
 import { semanticHashV2 } from "../src/operations-v2.js";
 import { MediaAssetSchema, ProjectV2Schema, type ProjectV2 } from "../src/schema-v2.js";
-import { authorizeLocalImport, importLocalAssetV2, withLocalAssetV2 } from "../src/import-v2.js";
+import { authorizeLocalImport, importLocalAssetV2, withLocalAssetV2, withLocalAssetsV2 } from "../src/import-v2.js";
 
 const roots: string[] = [];
 
@@ -178,6 +178,49 @@ describe("V2 local asset import", () => {
     expect(await entries(join(projectRoot, "media", "assets"))).toEqual([results[0].asset.sha256]);
     expect((await stat(join(projectRoot, results[0].asset.path!))).nlink).toBe(1);
   }, 30_000);
+
+  it.skipIf(!mediaAvailable)("cancels a contested content-lock wait without releasing another import's lock", async () => {
+    const { sourceRoot, projectRoot } = await workspace();
+    const sourcePath = join(sourceRoot, "contested.ppm");
+    await writeFile(sourcePath, ppmFixture());
+    let entered!: () => void;
+    const publishing = new Promise<void>((resolve) => { entered = resolve; });
+    let release!: () => void;
+    const hold = new Promise<void>((resolve) => { release = resolve; });
+    const first = importLocalAssetV2(emptyProject(), projectRoot, await authorizeLocalImport(sourcePath, [sourceRoot]), {
+      ffmpegPath, ffprobePath, commit: async () => { entered(); await hold; },
+    });
+    await publishing;
+    let third: Promise<unknown> | undefined;
+    try {
+      const controller = new AbortController();
+      const second = importLocalAssetV2(emptyProject(), projectRoot, await authorizeLocalImport(sourcePath, [sourceRoot]), {
+        ffmpegPath, ffprobePath, signal: controller.signal,
+      });
+      const cancelled = second.then(() => "published", (error: unknown) => error);
+      const timer = setTimeout(() => controller.abort(), 100);
+      try {
+        await expect(Promise.race([
+          cancelled,
+          new Promise((resolve) => setTimeout(() => resolve("cancellation did not settle"), 1000)),
+        ])).resolves.toMatchObject({ code: "IMPORT_CANCELLED" });
+      } finally {
+        clearTimeout(timer);
+      }
+      let thirdPublished = false;
+      third = importLocalAssetV2(emptyProject(), projectRoot, await authorizeLocalImport(sourcePath, [sourceRoot]), {
+        ffmpegPath, ffprobePath, commit: async () => { thirdPublished = true; },
+      });
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(thirdPublished).toBe(false);
+    } finally {
+      release();
+      await first;
+      await third;
+    }
+    expect(await entries(join(projectRoot, ".replex-staging"))).toEqual([]);
+    expect(await entries(join(projectRoot, "media/assets"))).toHaveLength(1);
+  }, 5000);
 
   it.skipIf(!mediaAvailable)("removes only content newly promoted by a rejected publication callback", async () => {
     const { sourceRoot, projectRoot } = await workspace();
@@ -373,6 +416,37 @@ describe("V2 local asset import", () => {
     expect(await entries(join(projectRoot, ".replex-staging"))).toEqual([]);
     expect(await entries(join(projectRoot, "media", "assets"))).toEqual([]);
   }, 30_000);
+
+  it("reports a batch deadline expiring during a child import as a timeout", async () => {
+    const { sourceRoot, projectRoot } = await workspace();
+    const sourcePath = join(sourceRoot, "batch-timeout.ppm");
+    const { size } = await writeSparsePpm(sourcePath);
+    const source = await authorizeLocalImport(sourcePath, [sourceRoot]);
+    const controller = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValueOnce(controller.signal);
+    try {
+      const outcome = withLocalAssetsV2(projectRoot, [{
+        source, buildAsset: () => { throw new Error("expired import must not build an asset"); },
+      }], async () => { throw new Error("expired import must not publish"); })
+        .then(() => undefined, (error: unknown) => error);
+      let copying = false;
+      const deadline = Date.now() + 10_000;
+      while (!copying && Date.now() < deadline) {
+        for (const directory of await entries(join(projectRoot, ".replex-staging"))) {
+          const staged = await stat(join(projectRoot, ".replex-staging", directory, "source")).catch(() => undefined);
+          if (staged && staged.size > 0 && staged.size < size) { copying = true; break; }
+        }
+        if (!copying) await new Promise((resolve) => setTimeout(resolve, 1));
+      }
+      controller.abort();
+      expect(await outcome).toMatchObject({ code: "IMPORT_TIMEOUT" });
+      expect(copying).toBe(true);
+      expect(await entries(join(projectRoot, ".replex-staging"))).toEqual([]);
+      expect(await entries(join(projectRoot, "media/assets"))).toEqual([]);
+    } finally {
+      timeout.mockRestore();
+    }
+  }, 15_000);
 
   it("drains concurrent cancelled copies without publishing bytes or leaving stream errors", async () => {
     const { sourceRoot, projectRoot } = await workspace();

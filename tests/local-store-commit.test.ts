@@ -1,8 +1,11 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { applyOperationBatch, createProjectV2, semanticHashV2 } from "../src/operations-v2.js";
+import { authorizeLocalImport, importLocalAssetV2, type LocalAssetFacts } from "../src/import-v2.js";
+import { MediaAssetSchema } from "../src/schema-v2.js";
+import { mediaAvailable, ffmpegPath, ffprobePath } from "./media.js";
 import { LocalProjectStore } from "../src/service/project-store.js";
 
 describe("LocalProjectStore candidate commits", () => {
@@ -27,6 +30,121 @@ describe("LocalProjectStore candidate commits", () => {
     if (!reduced.ok) throw new Error(reduced.detail);
     return { store, base, reduced };
   }
+
+  async function duplicateSources() {
+    const sourceRoot = join(root!, "sources");
+    await mkdir(sourceRoot, { recursive: true });
+    const bytes = Buffer.concat([Buffer.from("P6\n2 2\n255\n"), Buffer.alloc(12, 120)]);
+    return Promise.all(["first.ppm", "second.ppm"].map(async (filename, index) => {
+      const path = join(sourceRoot, filename);
+      await writeFile(path, bytes);
+      return {
+        source: await authorizeLocalImport(path, [sourceRoot]),
+        buildAsset: (facts: LocalAssetFacts) => MediaAssetSchema.parse({
+          id: `asset-${index}`, type: facts.type, path: facts.path, sha256: facts.sha256, probe: facts.probe,
+          provenance: { kind: "upload", originalFilename: facts.originalFilename, importedAt: facts.importedAt,
+            sourceSha256: facts.sha256, importMethod: facts.importMethod, originalProbe: facts.probe },
+        }),
+      };
+    }));
+  }
+
+  it.skipIf(!mediaAvailable)("commits identical batch bytes once with distinct assets and leaves the project queue usable", async () => {
+    const { store, base } = await setup();
+    const result = await store.applyBatchWithLocalAssets(base.projectId, {
+      baseRevisionId: base.currentRevisionId, intentId: "duplicate-batch",
+      sources: await duplicateSources(), options: { ffmpegPath, ffprobePath },
+      buildBatch: (assets) => ({
+        baseRevisionId: base.currentRevisionId, actor: "user", intentId: "duplicate-batch", evidenceRefs: [],
+        operations: assets.map((asset) => ({ type: "import_asset", asset })),
+      }),
+    });
+    expect(result.ok).toBe(true);
+    const current = await store.current(base.projectId);
+    const assets = Object.values(current.assets);
+    expect(current.revisions).toHaveLength(2);
+    expect(assets).toHaveLength(2);
+    expect(assets.map(({ provenance }) => provenance.kind === "upload" && provenance.originalFilename)).toEqual(["first.ppm", "second.ppm"]);
+    expect(assets[0]!.path).toBe(assets[1]!.path);
+    const directory = await store.projectRoot(base.projectId);
+    expect(await readdir(join(directory, "media/assets"))).toEqual([assets[0]!.sha256]);
+    expect(await readFile(join(directory, assets[0]!.path!))).toHaveLength(23);
+    const next = await store.applyBatch(base.projectId, {
+      baseRevisionId: current.currentRevisionId, actor: "user", intentId: "after-duplicate", evidenceRefs: [],
+      operations: [{ type: "add_text_layer", layer: { id: "after", trackId: "track-overlay", kind: "text", timelineStartMs: 0, durationMs: 100, properties: { text: "Queue works" }, keyframes: [] } }],
+    });
+    expect(next.ok).toBe(true);
+  }, 3000);
+
+  it.skipIf(!mediaAvailable)("preserves existing content when duplicate batch publication is rejected", async () => {
+    const { store, base } = await setup();
+    const initial = await store.applyBatchWithLocalAssets(base.projectId, {
+      baseRevisionId: base.currentRevisionId, intentId: "initial-duplicates",
+      sources: await duplicateSources(), options: { ffmpegPath, ffprobePath },
+      buildBatch: (assets) => ({
+        baseRevisionId: base.currentRevisionId, actor: "user", intentId: "initial-duplicates", evidenceRefs: [],
+        operations: assets.map((asset) => ({ type: "import_asset", asset })),
+      }),
+    });
+    if (!initial.ok) throw new Error(initial.detail);
+    const before = await store.current(base.projectId);
+    const directory = await store.projectRoot(base.projectId);
+    const files = await readdir(join(directory, "media/assets"));
+    await expect(store.applyBatchWithLocalAssets(base.projectId, {
+      baseRevisionId: initial.revisionId, intentId: "rejected-duplicates",
+      sources: await duplicateSources(), options: { ffmpegPath, ffprobePath },
+      buildBatch: () => { throw new Error("reject batch"); },
+    })).rejects.toThrow("reject batch");
+    expect(await store.current(base.projectId)).toEqual(before);
+    expect(await readdir(join(directory, "media/assets"))).toEqual(files);
+    expect(await readFile(join(directory, "media/assets", files[0]!))).toHaveLength(23);
+    expect(await readdir(join(directory, ".replex-staging"))).toEqual([]);
+    expect(await store.applyBatch(base.projectId, {
+      baseRevisionId: initial.revisionId, actor: "user", intentId: "after-rollback", evidenceRefs: [],
+      operations: [{ type: "add_text_layer", layer: { id: "after", trackId: "track-overlay", kind: "text", timelineStartMs: 0, durationMs: 100, properties: { text: "Queue works" }, keyframes: [] } }],
+    })).toMatchObject({ ok: true });
+  }, 3000);
+
+  it.skipIf(!mediaAvailable)("cancels duplicate publication, removes its bytes, and releases the mutation queue", async () => {
+    const { store, base } = await setup();
+    const controller = new AbortController();
+    const sources = await duplicateSources();
+    const second = sources[1]!;
+    sources[1] = { ...second, buildAsset: (facts) => {
+      const asset = second.buildAsset(facts);
+      controller.abort();
+      return asset;
+    } };
+    await expect(store.applyBatchWithLocalAssets(base.projectId, {
+      baseRevisionId: base.currentRevisionId, intentId: "cancelled-duplicates", sources,
+      options: { ffmpegPath, ffprobePath, signal: controller.signal },
+      buildBatch: () => { throw new Error("cancelled batch must not commit"); },
+    })).rejects.toMatchObject({ code: "IMPORT_CANCELLED" });
+    const directory = await store.projectRoot(base.projectId);
+    expect(await readdir(join(directory, "media/assets"))).toEqual([]);
+    expect(await readdir(join(directory, ".replex-staging"))).toEqual([]);
+    const next = await store.applyBatch(base.projectId, {
+      baseRevisionId: base.currentRevisionId, actor: "user", intentId: "after-cancellation", evidenceRefs: [],
+      operations: [{ type: "add_text_layer", layer: { id: "after", trackId: "track-overlay", kind: "text", timelineStartMs: 0, durationMs: 100, properties: { text: "Queue works" }, keyframes: [] } }],
+    });
+    expect(next.ok).toBe(true);
+  }, 3000);
+
+  it.skipIf(!mediaAvailable)("closes authorized handles for sources not visited after batch cancellation", async () => {
+    const { store, base } = await setup();
+    const sources = await duplicateSources();
+    const controller = new AbortController();
+    controller.abort();
+    await expect(store.applyBatchWithLocalAssets(base.projectId, {
+      baseRevisionId: base.currentRevisionId, intentId: "pre-cancelled-duplicates", sources,
+      options: { ffmpegPath, ffprobePath, signal: controller.signal },
+      buildBatch: () => { throw new Error("cancelled batch must not commit"); },
+    })).rejects.toMatchObject({ code: "IMPORT_CANCELLED" });
+    const directory = await store.projectRoot(base.projectId);
+    for (const { source } of sources) {
+      await expect(importLocalAssetV2(base, directory, source)).rejects.toMatchObject({ code: "SOURCE_NOT_AUTHORIZED" });
+    }
+  }, 3000);
 
   it("publishes a reducer-equivalent candidate and stays idempotent on retry", async () => {
     const { store, base, reduced } = await setup();
