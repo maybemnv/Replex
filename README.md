@@ -111,10 +111,20 @@ Module boundaries: `Docs/poc/technical_poc.md:7`. Work artifacts are gitignored 
 
 ## Prerequisites
 
-- Node.js `>=22`
+- Node.js `^22.12.0 || ^24.0.0 || >=26.0.0`. Local audit-fix verification uses Node 26.15.0.
 - npm (lockfile committed) — `technical_poc` notes `pnpm` as gated production choice
 - FFmpeg + ffprobe on `PATH` (versions recorded in preflight). The demo requires version 9+ or a compatible development build. The 21 October full-suite pass used `N-127790-g56dbd4cd37-20261020`; older system builds such as 6.1 are unsupported for the demo. Point `REPLEX_FFMPEG_PATH` / `REPLEX_FFPROBE_PATH` at absolute direct binaries to use a specific build. Absolute paths also enable the motion tests, which are skipped otherwise.
 - Playwright bundled Chromium (`npx playwright install chromium`)
+
+The FFmpeg build must include the filters and encoders checked by `npm run demo -- --check`, including `drawtext`, `zoompan`, H.264, AAC, and VP9. A version number alone does not establish compatibility. On macOS, install `ffmpeg-full` and select its direct binaries:
+
+```bash
+brew install ffmpeg-full
+export REPLEX_FFMPEG_PATH="$(brew --prefix ffmpeg-full)/bin/ffmpeg"
+export REPLEX_FFPROBE_PATH="$(brew --prefix ffmpeg-full)/bin/ffprobe"
+```
+
+Rendering uses the standard macOS Arial font when no font is configured. Set `REPLEX_FONT_FILE` to a readable TrueType font to select another font. An invalid explicit path fails instead of silently changing fonts.
 
 ---
 
@@ -124,10 +134,15 @@ Module boundaries: `Docs/poc/technical_poc.md:7`. Work artifacts are gitignored 
 npm ci
 npm run build        # tsc --noEmit
 npm test             # vitest run
+npm run check        # build, toolchain preflight, full tests, dependency audit
 npm run cli -- --help
 ```
 
 Preflight validates FFmpeg/ffprobe, Chromium, disk paths, origins, and approvals before any capture.
+
+The cloud portability experiment requires macOS `sandbox-exec` and `otool`. Its decoder processes have no network access and cannot read arbitrary host file bytes. Linux and Windows cloud execution fail closed until their process isolation is implemented. This does not establish hosted tenant isolation or resource quotas. Cloud results return output and receipt bytes with their object references; an object-store caller must persist both.
+
+Current fixes and remaining release gates are recorded in [the audit remediation report](Docs/v2/audit-remediation.md). No frontend exists yet. Live model smoke evidence does not replace independent human review.
 
 ---
 
