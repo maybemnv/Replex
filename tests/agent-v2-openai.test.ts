@@ -139,6 +139,30 @@ describe("OpenAI V2 model adapter", () => {
     expect(create).toHaveBeenCalledTimes(1);
   });
 
+  it("accepts counted input drift when the actual charge fits the reserved amount", async () => {
+    const create = vi.fn(async () => ({ id: "response-drift", output: [], output_text: "Done.", status: "completed", usage: { input_tokens: 101, output_tokens: 38 } }));
+    const model = createOpenAIV2ModelClient(fakeClient(create), "poc-test-model", budget);
+    await expect(model.respond(request)).resolves.toMatchObject({ responseId: "response-drift" });
+    const ledger = JSON.parse(await readFile(join(root, ".replex-agent-budget.json"), "utf8"));
+    expect(ledger.jobs[budget.key("project-1", "intent-1")]).toMatchObject({ reservedMicroUsd: 1300, inputTokens: 101, outputTokens: 38, blocked: false });
+  });
+
+  it("blocks retries when actual usage exceeds the reserved charge", async () => {
+    const create = vi.fn(async () => ({ id: "response-overcharge", output: [], output_text: "", status: "completed", usage: { input_tokens: 1300, output_tokens: 1 } }));
+    const model = createOpenAIV2ModelClient(fakeClient(create), "poc-test-model", budget);
+    await expect(model.respond(request)).rejects.toThrow("reserved model budget");
+    await expect(model.respond(request)).rejects.toThrow("job cost cap");
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it("blocks retries when the actual charge cannot be represented safely", async () => {
+    const create = vi.fn(async () => ({ id: "response-overflow", output: [], output_text: "", status: "completed", usage: { input_tokens: Number.MAX_SAFE_INTEGER, output_tokens: 1 } }));
+    const model = createOpenAIV2ModelClient(fakeClient(create), "poc-test-model", budget);
+    await expect(model.respond(request)).rejects.toThrow("reserved model budget");
+    await expect(model.respond(request)).rejects.toThrow("job cost cap");
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
   it("limits count and generation requests across different jobs and adapter restarts", async () => {
     budget = new AgentBudgetLedger(root, { ...budget.policy, requestsPerMinute: 2 });
     const create = vi.fn(async () => ({ id: "response-1", output: [], output_text: "", status: "completed", usage: { input_tokens: 100, output_tokens: 10 } }));

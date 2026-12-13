@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import OpenAI from "openai";
 import type { ResponseInputItem } from "openai/resources/responses/responses";
 import { V2_AGENT_MAX_OUTPUT_TOKENS_PER_CALL, type V2AgentModelClient, type V2AgentModelRequest } from "./agent-v2.js";
-import { AgentBudgetError, AgentBudgetLedger } from "./agent-v2-budget.js";
+import { AgentBudgetError, AgentBudgetLedger, reservedCost } from "./agent-v2-budget.js";
 
 const MAX_IMAGE_BYTES_PER_RESULT = 2 * 1024 * 1024;
 const MAX_IMAGE_BYTES_PER_REQUEST = 4 * 1024 * 1024;
@@ -47,7 +47,13 @@ export function createOpenAIV2ModelClient(client: OpenAI, model: string, budget:
       const usage = response.usage;
       const validUsage = usage && Number.isSafeInteger(usage.input_tokens) && usage.input_tokens >= 0
         && Number.isSafeInteger(usage.output_tokens) && usage.output_tokens >= 0;
-      const exceeded = !validUsage || usage.input_tokens > counted.input_tokens || usage.output_tokens > request.maxOutputTokens;
+      let exceeded = true;
+      if (validUsage && usage.output_tokens <= request.maxOutputTokens) {
+        try {
+          exceeded = reservedCost(budget.policy, usage.input_tokens, usage.output_tokens)
+            > reservedCost(budget.policy, counted.input_tokens, request.maxOutputTokens);
+        } catch {}
+      }
       await budget.usage(key, validUsage ? usage.input_tokens : 0, validUsage ? usage.output_tokens : 0, exceeded);
 
       if (response.usage && response.usage.output_tokens > request.maxOutputTokens) {
