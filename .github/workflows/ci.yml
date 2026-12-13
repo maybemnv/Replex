@@ -1,0 +1,27 @@
+name: Check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26.15.0
+          cache: npm
+      - run: brew install ffmpeg-full
+      - run: |
+          echo "REPLEX_FFMPEG_PATH=$(brew --prefix ffmpeg-full)/bin/ffmpeg" >> "$GITHUB_ENV"
+          echo "REPLEX_FFPROBE_PATH=$(brew --prefix ffmpeg-full)/bin/ffprobe" >> "$GITHUB_ENV"
+      - run: npm ci
+      - run: npx playwright install chromium
+      - run: npm run check
