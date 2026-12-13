@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { link, mkdtemp, mkdir, readFile, readdir, rm, stat, unlink, writeFile } from "node:fs/promises";
+import { link, mkdtemp, mkdir, readFile, readdir, rm, stat, symlink, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -148,6 +148,25 @@ describe("V2 media render planning", () => {
         resolvedHandles: [{ ...handle, path: join(root, "..", "outside.mp4") }],
         isRevisionCurrent: async () => true,
       })).rejects.toThrow("escapes the project root");
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects a symbolic-link source even when its target stays inside the project", async () => {
+    const job = buildMediaExecutionJob(uploadedProject(), [handle]);
+    const root = await mkdtemp(join(tmpdir(), "replex-v2-render-symlink-"));
+    try {
+      await mkdir(join(root, "assets"));
+      const target = join(root, "assets", "target.mp4");
+      const source = join(root, "assets", "product.mp4");
+      await writeFile(target, "uploaded-media");
+      await symlink(target, source);
+      await expect(verifyMediaExecutionPreflight(job, {
+        projectRoot: root,
+        resolvedHandles: [{ ...handle, path: source }],
+        isRevisionCurrent: async () => true,
+      })).rejects.toThrow("not a regular project media file");
     } finally {
       await rm(root, { recursive: true, force: true });
     }

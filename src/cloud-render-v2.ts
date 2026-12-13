@@ -4,12 +4,15 @@ import { tmpdir } from "node:os";
 import { extname, join } from "node:path";
 import { z } from "zod";
 import { canonicalJson } from "./canonical-json.js";
+import { createCloudMediaSandbox, resolveCloudMediaExecutable } from "./cloud-media-policy.js";
+import { resolveRenderFont } from "./render.js";
 import {
   AssetHandleSchema,
   type AssetHandle,
 } from "./schema-v2.js";
 import {
   executeMediaExecutionJob,
+  validateCompositionExecutionJob,
   type CompositionExecutionJob,
   type MediaExecutionOptions,
   type RenderArtifactV2,
@@ -48,7 +51,7 @@ export const CloudRenderBundleSchema = z.object({
 export type CloudRenderObject = z.infer<typeof cloudObjectSchema>;
 export type CloudRenderBundle = z.infer<typeof CloudRenderBundleSchema>;
 
-export interface CloudRenderOptions extends MediaExecutionOptions {
+export interface CloudRenderOptions extends Omit<MediaExecutionOptions, "processSandbox"> {
   /** Test and development hook. A real provider supplies its own private worker volume. */
   workerParentRoot?: string;
 }
@@ -58,6 +61,8 @@ export interface CloudRenderResult {
   transportJobHash: string;
   outputRef: string;
   outputBytes: Buffer;
+  receiptRef: string;
+  receiptBytes: Buffer;
   artifact: RenderArtifactV2;
 }
 
@@ -104,7 +109,7 @@ function validateBundle(input: CloudRenderBundle): CloudRenderBundle {
     }
   }
   if (expected.size !== bundle.objects.length) throw new Error("cloud render bundle is missing an asset object");
-  return bundle;
+  return { ...bundle, job: validateCompositionExecutionJob(bundle.job) };
 }
 
 export function createCloudRenderBundle(job: unknown, objects: readonly CloudRenderObject[]): CloudRenderBundle {
@@ -156,15 +161,25 @@ export async function executeCloudRenderBundle(input: CloudRenderBundle, options
       resolvedHandles,
       isRevisionCurrent: async (revisionId: string, revisionHash: string) => revisionId === workerJob.sourceRevisionId && revisionHash === workerJob.sourceRevisionHash,
     };
-    const { artifact } = await executeMediaExecutionJob(workerJob, authorization, options);
+    const ffmpegPath = await resolveCloudMediaExecutable(options.ffmpegPath ?? process.env.REPLEX_FFMPEG_PATH ?? "ffmpeg");
+    const ffprobePath = await resolveCloudMediaExecutable(options.ffprobePath ?? process.env.REPLEX_FFPROBE_PATH ?? "ffprobe");
+    const fonts = job.layers.some((layer) => layer.kind === "text") ? [resolveRenderFont().file] : [];
+    const processSandbox = await createCloudMediaSandbox(workerRoot, [ffmpegPath, ffprobePath], fonts);
+    const { artifact } = await executeMediaExecutionJob(workerJob, authorization, { ...options, ffmpegPath, ffprobePath, processSandbox });
     const outputBytes = await readFile(join(workerRoot, artifact.ref));
     const outputRef = `object://replex-renders/${artifact.outputId}.mp4`;
+    const localReceipt = await readFile(join(workerRoot, artifact.verification.evidenceRefs[0]!));
+    if (digest(localReceipt) !== artifact.verification.evidenceSha256 || digest(outputBytes) !== artifact.sha256) throw new Error("cloud render output or receipt hash mismatch");
+    const receiptRef = `object://replex-renders/${artifact.outputId}.json`;
+    const receiptBytes = Buffer.from(`${canonicalJson({ ...JSON.parse(localReceipt.toString("utf8")), artifactRef: outputRef, transportJobHash: job.jobHash })}\n`);
     return {
       bundleHash: bundleHash(bundle),
       transportJobHash: job.jobHash,
       outputRef,
       outputBytes,
-      artifact: { ...artifact, ref: outputRef },
+      receiptRef,
+      receiptBytes,
+      artifact: { ...artifact, ref: outputRef, verification: { ...artifact.verification, evidenceRefs: [receiptRef], evidenceSha256: digest(receiptBytes) } },
     };
   } finally {
     await rm(workerRoot, { recursive: true, force: true });
