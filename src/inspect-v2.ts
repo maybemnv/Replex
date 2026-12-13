@@ -4,6 +4,7 @@ import { open, lstat, realpath } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { z } from "zod";
 import { canonicalJson } from "./canonical-json.js";
+import { resolvePlatformPath } from "./local-path.js";
 import { MediaEvidenceIndexSchema, type MediaEvidenceArtifact, type MediaEvidenceIndex } from "./media-evidence.js";
 import { OperationLogRecordSchema, type OperationLogRecord } from "./operations-v2.js";
 import { ProjectV2Schema, type MediaAsset, type MediaProbeV2, type ProjectV2 } from "./schema-v2.js";
@@ -269,6 +270,17 @@ function projectSummary(project: ProjectV2): Record<string, unknown> {
     })),
     tracksTruncated: project.composition.tracks.length > 32,
     layerCount: project.composition.layers.length,
+    layers: project.composition.layers.slice(0, 32).map((layer) => ({
+      layerId: safeId(layer.id), trackId: safeId(layer.trackId), kind: layer.kind,
+      timelineStartMs: layer.timelineStartMs, durationMs: layer.durationMs,
+      properties: "text" in layer.properties ? {
+        text: safeText(layer.properties.text, 500),
+        ...(layer.properties.fontSize !== undefined ? { fontSize: layer.properties.fontSize } : {}),
+        ...(layer.properties.color ? { color: safeText(layer.properties.color, 40) } : {}),
+        ...(layer.properties.fontFamily ? { fontFamily: safeText(layer.properties.fontFamily, 100) } : {}),
+      } : { assetId: safeId(layer.properties.assetId) },
+    })),
+    layersTruncated: project.composition.layers.length > 32,
   };
 }
 
@@ -578,6 +590,7 @@ function validateArtifactNames(index: MediaEvidenceIndex): void {
 }
 
 export async function checkedEvidenceRoot(evidenceRoot: string): Promise<string> {
+  evidenceRoot = await resolvePlatformPath(evidenceRoot);
   const info = await lstat(evidenceRoot);
   if (info.isSymbolicLink() || !info.isDirectory()) throw new Error("unsafe evidence root");
   const canonical = await realpath(evidenceRoot);

@@ -10,6 +10,7 @@ import { buildCompositionExecutionJob, buildCompositionExecutionJobV3, executeCo
 import { AssetHandleSchema, ProjectV2Schema, type AssetHandle, type ProjectV2 } from "./schema-v2.js";
 import { IdSchema } from "./schema.js";
 import { AgentBudgetError } from "./agent-v2-budget.js";
+import { resolvePlatformPath } from "./local-path.js";
 
 export { V2InspectRequestSchema };
 export type { V2InspectRequest };
@@ -248,11 +249,11 @@ export const V2_AGENT_TOOLS: readonly V2AgentToolDefinition[] = freezeDeep([
       type: "object",
       properties: {
         kind: { type: "string", enum: ["project_summary", "assets", "clips", "media_evidence", "verification", "operation_history"] },
-        assetId: { type: ["string", "null"] },
-        offset: { type: ["integer", "null"], minimum: 0, maximum: 1_000_000 },
-        limit: { type: ["integer", "null"], minimum: 1, maximum: 25 },
-        image: { type: ["string", "null"], enum: ["contact_sheet", "selected_frame", null] },
-        frameOffset: { type: ["integer", "null"], minimum: 0, maximum: 3 },
+        assetId: { type: ["string", "null"], description: "Required for media_evidence. Must be null for every other kind." },
+        offset: { type: ["integer", "null"], minimum: 0, maximum: 1_000_000, description: "Pagination for assets or clips only. Must be null for every other kind, including media_evidence." },
+        limit: { type: ["integer", "null"], minimum: 1, maximum: 25, description: "Limit for assets, clips, or operation_history only. Must be null for every other kind, including media_evidence." },
+        image: { type: ["string", "null"], enum: ["contact_sheet", "selected_frame", null], description: "Optional media_evidence image. Must be null for every other kind." },
+        frameOffset: { type: ["integer", "null"], minimum: 0, maximum: 3, description: "Frame index only when kind is media_evidence and image is selected_frame. Otherwise null." },
       },
       required: ["kind", "assetId", "offset", "limit", "image", "frameOffset"],
       additionalProperties: false,
@@ -506,7 +507,7 @@ async function createPreviewEvidence(
 ): Promise<{ index: MediaEvidenceIndex; image: V2InspectionImage }> {
   if (!isAbsolute(request.evidenceRoot)) throw new Error("preview evidence root must be an authorized absolute project path");
   const root = await realpath(request.renderAuthorization.projectRoot);
-  const evidenceRoot = resolve(request.evidenceRoot);
+  const evidenceRoot = await resolvePlatformPath(request.evidenceRoot);
   if (!inside(root, evidenceRoot)) throw new Error("preview evidence root escaped the project media store");
   const refParts = artifact.ref.replace(/\\/g, "/").split("/");
   if (refParts.some((part) => !part || part === "." || part === "..")) throw new Error("render artifact reference is invalid");
@@ -589,10 +590,13 @@ function failure(
 const instructions = [
   "You edit a Replex ProjectV2 only by proposing typed semantic operations through propose_edit_batch.",
   "Inspect bounded project evidence before editing. Every proposed edit must cite evidence references already returned by inspect_v2.",
+  "For media_evidence set offset and limit to null. For project_summary or verification set all fields except kind to null. Unused inspection fields must be null, never guessed defaults.",
+  "Complete within four model calls. Prefer inspecting selected media directly, proposing the edit, then finishing after its verified preview.",
   "Use the exact currentRevisionId supplied in context as baseRevisionId. After acceptance, use the new currentRevisionId for a follow-up batch.",
   "The currently supported edit operations are trim_clip, apply_motion_preset, set_transform, set_opacity, set_speed, set_volume, mute_clip, set_transition, add_text_layer, update_text_layer, add_image_layer, and remove_layer.",
   "apply_motion_preset supports camera-push version 1 on a video clip with one strength parameter from 0.02 through 0.08; inspect clips to see existing motion state before follow-up edits.",
   "Inspect project_summary for overlay track IDs before adding text or image layers, and inspect assets before selecting an image asset.",
+  "Before updating an existing text layer, inspect its properties in project_summary. Preserve its exact fontSize and color unless the user requests a change. Never guess existing layer properties.",
   "Never request paths, shell, JavaScript, FFmpeg commands, arbitrary files, raw project JSON, or backend implementation details.",
   "After a successful preview, inspect the result if useful, then finish with a concise response. A preview is technically verified, not a claim of creative approval.",
 ].join(" ");
