@@ -3,7 +3,7 @@ import { mkdir, open, opendir, readFile, lstat, realpath, rename, unlink } from 
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { z } from "zod";
 import { canonicalJson } from "../canonical-json.js";
-import { withLocalAssetV2, type AuthorizedLocalImport, type LocalAssetFacts, type LocalImportOptions } from "../import-v2.js";
+import { withLocalAssetV2, withLocalAssetsV2, type AuthorizedLocalImport, type LocalAssetFacts, type LocalImportOptions } from "../import-v2.js";
 import {
   applyOperationBatch,
   OperationLogRecordSchema,
@@ -353,34 +353,16 @@ export class LocalProjectStore {
       if (request.sources.length === 0) throw new LocalProjectStoreError("INVALID_OPERATION", "local asset batch has no sources");
       const root = await this.root();
       const directory = await this.projectDirectory(root, projectId, false);
-      const published: MediaAsset[] = [];
-      // Each source is staged, hashed, probed, and promoted in turn; a rejected batch unwinds every promotion.
-      // ponytail: nested sources share the first source's 60s import deadline, which fits a 3-5 scene capture.
-      const publish = async (index: number): Promise<OperationBatchResult> => {
-        if (index === request.sources.length) {
-          const batch = request.buildBatch(published, current);
+      try {
+        return await withLocalAssetsV2(directory, request.sources, async (assets) => {
+          const batch = request.buildBatch(assets, current);
           if (batch.baseRevisionId !== request.baseRevisionId || batch.intentId !== request.intentId) {
             throw new LocalProjectStoreError("INVALID_OPERATION", "local asset batch does not match its pinned revision and intent");
           }
           const result = await this.applyBatchLocked(projectId, current, batch);
           if (!result.ok) throw new LocalAssetBatchRejected(result);
           return result;
-        }
-        const { source, buildAsset } = request.sources[index]!;
-        let facts: LocalAssetFacts | undefined;
-        return withLocalAssetV2(directory, source, (candidate) => {
-          facts = candidate;
-          return buildAsset(candidate);
-        }, async (asset) => {
-          const typeMatches = facts && (asset.type === facts.type || (facts.type === "uploaded_video" && asset.type === "browser_capture"));
-          if (!facts || asset.path !== facts.path || asset.sha256 !== facts.sha256 || !typeMatches
-            || canonicalJson(asset.probe) !== canonicalJson(facts.probe)) throw invalidStorage();
-          published.push(asset);
-          return publish(index + 1);
         }, request.options);
-      };
-      try {
-        return await publish(0);
       } catch (error) {
         if (error instanceof LocalAssetBatchRejected) return error.result;
         throw error;
