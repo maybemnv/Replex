@@ -179,6 +179,8 @@ describe("V2 bounded model inspection", () => {
       projectId: "project-launch", currentRevisionId: "revision-0", composition: { durationMs: 4000 }, assetCount: 3, clipCount: 3,
       tracks: [{ trackId: "track-video", kind: "video" }, { trackId: "track-audio", kind: "audio" }, { trackId: "track-overlay", kind: "overlay" }],
       tracksTruncated: false,
+      layers: [{ layerId: "layer-title", kind: "text", properties: { text: "Product title password=[REDACTED]", fontSize: 40 } }],
+      layersTruncated: false,
     });
     expect(result.evidenceRefs).toEqual([]);
     expect(serialized).not.toContain('"schemaVersion"');
@@ -191,6 +193,20 @@ describe("V2 bounded model inspection", () => {
     expect(serialized).toContain("[LOCAL_PATH]");
     expect(serialized).not.toContain("run-private-123");
     expect(serialized).not.toContain("media/assets/browser.mp4");
+  });
+
+  it("bounds layer summaries and sanitizes their text before disclosure", async () => {
+    const project = fixtureProject();
+    project.composition.layers = Array.from({ length: 33 }, (_, index) => ({
+      ...project.composition.layers[0]!, id: `layer-${index}`,
+      properties: { text: `password=layer-secret ${"x".repeat(1000)}`, fontSize: 36, color: "#ffffff" },
+    }));
+    const result = success(await inspectProjectV2({ kind: "project_summary" }, context(project)));
+    expect(result.data).toMatchObject({ layerCount: 33, layersTruncated: true });
+    const layers = (result.data as { layers: Array<{ properties: { text: string } }> }).layers;
+    expect(layers).toHaveLength(32);
+    expect(layers.every(({ properties }) => properties.text.length <= 500)).toBe(true);
+    expect(JSON.stringify(layers)).not.toContain("layer-secret");
   });
 
   it("paginates allowlisted assets and safely exposes browser provenance", async () => {
