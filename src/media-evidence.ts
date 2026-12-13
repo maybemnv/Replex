@@ -5,6 +5,7 @@ import { lstat, mkdir, mkdtemp, readFile, realpath, rename, rm, stat, writeFile 
 import { isAbsolute, join, parse, relative, resolve, sep } from "node:path";
 import { z } from "zod";
 import { AssetHandleSchema, type AssetHandle } from "./schema-v2.js";
+import { resolvePlatformPath } from "./local-path.js";
 
 const sha256Schema = z.string().regex(/^[a-f0-9]{64}$/);
 const evidenceRefSchema = z.string().regex(/^media-evidence\/[a-f0-9]{24}\/[a-f0-9]{24}\/(?:index\.json|(?:probe|selected-frame|contact-sheet|scene-boundaries|audio-summary)-[a-f0-9]{64}\.(?:json|png|jpg))$/);
@@ -535,7 +536,7 @@ async function resolveWithDeadline(value: Promise<string>, startedAt: number, de
 }
 
 async function ensureRealDirectoryTree(path: string, startedAt: number, deadlineMs: number): Promise<string> {
-  const absolute = resolve(path);
+  const absolute = await resolvePlatformPath(path);
   const volumeRoot = parse(absolute).root;
   let current = volumeRoot;
   for (const component of relative(volumeRoot, absolute).split(sep).filter(Boolean)) {
@@ -548,7 +549,7 @@ async function ensureRealDirectoryTree(path: string, startedAt: number, deadline
       throw new MediaEvidenceError("UNSAFE_EVIDENCE_ROOT");
     }
   }
-  return absolute;
+  return current;
 }
 
 async function ensureEvidenceDirectory(root: string, relativePath: string, startedAt: number, deadlineMs: number): Promise<string> {

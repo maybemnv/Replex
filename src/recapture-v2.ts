@@ -4,6 +4,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 import { z } from "zod";
 import { artifactSceneKey, redactEvidenceText, type CaptureResult } from "./capture.js";
 import { canonicalJson } from "./canonical-json.js";
+import { resolvePlatformPath } from "./local-path.js";
 import {
   authorizeLocalImport,
   closeAuthorizedLocalImport,
@@ -175,7 +176,7 @@ async function validateRun(
       || record.data.startedAt !== capture.run.startedAt || record.data.endedAt !== capture.run.endedAt) {
       reject("CAPTURE_FAILED", "capture run record does not match the result");
     }
-    const actionsPath = resolve(capture.logs.actionsPath);
+    const actionsPath = await resolvePlatformPath(capture.logs.actionsPath);
     const expectedActionsPath = join(canonicalRoot, "logs", "actions.jsonl");
     if (!samePath(actionsPath, expectedActionsPath)) reject("SCENE_INVALID", "capture action log path is invalid");
     const actionsInfo = await lstat(actionsPath);
@@ -208,8 +209,8 @@ async function validateRun(
       }
     }
     const expectedScenePath = join(canonicalRoot, "captures", `${artifactSceneKey(sceneKey)}.webm`);
-    if (!samePath(scene.sourcePath, expectedScenePath)) reject("SOURCE_NOT_AUTHORIZED", "selected scene is outside its expected capture location");
-    return { runRoot: canonicalRoot, scene };
+    if (!samePath(await resolvePlatformPath(scene.sourcePath), expectedScenePath)) reject("SOURCE_NOT_AUTHORIZED", "selected scene is outside its expected capture location");
+    return { runRoot: canonicalRoot, scene: { ...scene, sourcePath: expectedScenePath } };
   } catch (error) {
     if (error instanceof RecaptureV2Error) throw error;
     return reject("SCENE_INVALID", "capture run artifacts could not be validated");

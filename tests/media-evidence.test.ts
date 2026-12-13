@@ -3,10 +3,14 @@ import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
-import { watch } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { MediaEvidenceError, MediaEvidenceIndexSchema, generateMediaEvidence, parseMediaProbeOutput } from "../src/media-evidence.js";
 import { ffmpegPath, mediaAvailable } from "./media.js";
+
+vi.mock("node:fs/promises", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:fs/promises")>();
+  return { ...actual, writeFile: vi.fn(actual.writeFile) };
+});
 
 describe("media evidence source binding", () => {
   it("rejects bytes that no longer match the authorized asset handle", async () => {
@@ -177,29 +181,19 @@ describe("media evidence source binding", () => {
       makeVideo(sourcePath, false);
       const asset = await authorizedAsset(sourcePath, "asset-changing");
       let changed = false;
-      await mkdir(evidenceRoot, { recursive: true });
-      const watcher = watch(evidenceRoot, { recursive: true });
-      let timer: NodeJS.Timeout | undefined;
-      const mutation = new Promise<void>((resolve, reject) => {
-        timer = setTimeout(() => reject(new Error("analysis did not stage scene evidence")), 10_000);
-        watcher.on("change", (_event, filename) => {
-          const path = filename?.toString().replaceAll("\\", "/") ?? "";
-          if (changed || !path.includes(".stage-") || !path.endsWith("scene-boundaries.json")) return;
+      const actual = await vi.importActual<typeof import("node:fs/promises")>("node:fs/promises");
+      vi.mocked(writeFile).mockImplementation(async (path, data, options) => {
+        await actual.writeFile(path, data, options);
+        if (String(path).endsWith("scene-boundaries.json")) {
           changed = true;
-          void writeFile(sourcePath, "source changed during analysis").then(resolve, reject);
-        });
+          await actual.writeFile(sourcePath, "source changed during analysis");
+        }
       });
-      const generation = generateMediaEvidence({ asset, evidenceRoot, resolveSource: async () => sourcePath });
       try {
-        const outcome = await Promise.race([
-          mutation.then(() => "mutated" as const),
-          generation.then(() => "completed" as const, () => "failed" as const),
-        ]);
-        expect(outcome).toBe("mutated");
-        await expect(generation).rejects.toMatchObject({ code: "SOURCE_HASH_MISMATCH" });
+        await expect(generateMediaEvidence({ asset, evidenceRoot, resolveSource: async () => sourcePath }))
+          .rejects.toMatchObject({ code: "SOURCE_HASH_MISMATCH" });
       } finally {
-        watcher.close();
-        if (timer) clearTimeout(timer);
+        vi.mocked(writeFile).mockImplementation(actual.writeFile);
       }
       expect(changed).toBe(true);
       expect(await listFiles(evidenceRoot)).toEqual([]);
