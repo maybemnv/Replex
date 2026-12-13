@@ -6,6 +6,8 @@ import { chmod, link, lstat, mkdir, mkdtemp, realpath, rm, stat, unlink, writeFi
 import { extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { z } from "zod";
 import { canonicalJson } from "./canonical-json.js";
+import type { MediaProcessSandbox } from "./cloud-media-policy.js";
+import { resolvePlatformPath } from "./local-path.js";
 import { assertIssuedMotionArtifactHandle, buildMotionExecutionJobV1, cleanupMotionArtifact, executeMotionExecutionJob, resolveMotionArtifactHandle, type MotionArtifactHandle } from "./motion-v2.js";
 import { semanticHashV2 } from "./operations-v2.js";
 import { resolveRenderFont } from "./render.js";
@@ -115,6 +117,7 @@ export interface MediaExecutionOptions {
   ffprobePath?: string;
   timeoutMs?: number;
   signal?: AbortSignal;
+  processSandbox?: MediaProcessSandbox;
 }
 
 export interface MediaExecutionPreflight {
@@ -312,6 +315,12 @@ function assertFrozenJobHash(job: FrozenRenderJob): FrozenJobPayload {
   return payload;
 }
 
+export function validateCompositionExecutionJob(input: unknown): CompositionExecutionJob {
+  const job = compositionJobPayloadSchema.extend({ jobHash: sha256Schema }).parse(input);
+  assertFrozenJobHash(job);
+  return job;
+}
+
 function compositionFontSha256(): string {
   const { file } = resolveRenderFont();
   const info = lstatSync(file);
@@ -501,7 +510,7 @@ async function checkedSourcePath(projectRoot: string, handle: ResolvedAssetHandl
   }
   const root = await realpath(projectRoot);
   const referencedPath = resolve(root, ...handle.ref.replace(/\\/g, "/").split("/"));
-  const resolvedHandle = resolve(handle.path);
+  const resolvedHandle = await resolvePlatformPath(handle.path);
   if (!pathInside(root, referencedPath) || referencedPath !== resolvedHandle || !pathInside(root, resolvedHandle)) {
     throw new Error("authorized asset handle escapes the project root");
   }
@@ -609,12 +618,12 @@ export async function verifyCompositionExecutionPreflight(
 
 interface ProcessResult { stdout: string; stderr: string }
 
-function runProcess(executable: string, args: string[], timeoutMs: number, signal?: AbortSignal, outputLimit = 2 * 1024 * 1024): Promise<ProcessResult> {
+function runProcess(executable: string, args: string[], timeoutMs: number, signal?: AbortSignal, outputLimit = 2 * 1024 * 1024, sandbox?: MediaProcessSandbox): Promise<ProcessResult> {
   if (signal?.aborted) return Promise.reject(new Error("media execution was cancelled"));
   return new Promise((resolvePromise, rejectPromise) => {
     let child: ChildProcess;
     try {
-      child = spawn(executable, args, { windowsHide: true, shell: false, stdio: ["ignore", "pipe", "pipe"] });
+      child = spawn(sandbox ? "/usr/bin/sandbox-exec" : executable, sandbox ? ["-p", sandbox.profile, executable, ...args] : args, { windowsHide: true, shell: false, stdio: ["ignore", "pipe", "pipe"], ...(sandbox ? { env: { LANG: "C", LC_ALL: "C" } } : {}) });
     } catch {
       rejectPromise(new Error("media backend could not start"));
       return;
@@ -884,13 +893,14 @@ async function verifyRenderedOutput(
   ffmpegPath: string,
   timeoutMs: number,
   signal?: AbortSignal,
+  sandbox?: MediaProcessSandbox,
 ): Promise<{ probe: OutputProbe; sha256: string }> {
   const expectedDurationMs = job.jobVersion === 1 ? job.composition.durationMs : job.composition.outputDurationMs;
   const initialFile = await stat(path);
   if (!initialFile.isFile() || initialFile.size > MAX_RENDER_ARTIFACT_BYTES) throw new Error("render artifact exceeds the local size limit");
   const probeRun = await runProcess(ffprobePath, [
     "-v", "error", "-show_entries", "format=duration:stream=codec_type,codec_name,width,height,avg_frame_rate", "-of", "json", path,
-  ], timeoutMs, signal);
+  ], timeoutMs, signal, undefined, sandbox);
   let data: { format?: { duration?: string }; streams?: Array<{ codec_type?: string; codec_name?: string; width?: number; height?: number; avg_frame_rate?: string }> };
   try { data = JSON.parse(probeRun.stdout) as typeof data; } catch { throw new Error("render output probe returned malformed data"); }
   const video = data.streams?.find((stream) => stream.codec_type === "video");
@@ -904,7 +914,7 @@ async function verifyRenderedOutput(
     || Math.abs(durationSeconds * 1000 - expectedDurationMs) > 1500 / job.composition.fps) {
     throw new Error("render output does not meet its frozen media requirements");
   }
-  await runProcess(ffmpegPath, ["-nostdin", "-v", "error", "-xerror", "-i", path, "-f", "null", "-"], timeoutMs, signal);
+  await runProcess(ffmpegPath, ["-nostdin", "-v", "error", "-xerror", "-i", path, "-f", "null", "-"], timeoutMs, signal, undefined, sandbox);
   const artifactFile = await boundedDigestFile(path);
   if (artifactFile.size !== initialFile.size) throw new Error("render artifact changed while it was being verified");
   return {
@@ -1081,9 +1091,9 @@ async function executeFrozenMediaJob(
     const args = payload.jobVersion === 1
       ? buildFfmpegArgs(payload, sourcePaths.get(payload.assetHandle.assetId)!, stagedPath)
       : await buildCompositionFfmpegArgs(payload, sourcePaths, stageDir, stagedPath, motionPaths);
-    await runProcess(ffmpegPath, args, timeoutMs, options.signal, 8 * 1024 * 1024);
-    const verified = await verifyRenderedOutput(stagedPath, payload, ffprobePath, ffmpegPath, timeoutMs, options.signal);
-    const version = await runProcess(ffmpegPath, ["-version"], timeoutMs, options.signal, 32 * 1024);
+    await runProcess(ffmpegPath, args, timeoutMs, options.signal, 8 * 1024 * 1024, options.processSandbox);
+    const verified = await verifyRenderedOutput(stagedPath, payload, ffprobePath, ffmpegPath, timeoutMs, options.signal, options.processSandbox);
+    const version = await runProcess(ffmpegPath, ["-version"], timeoutMs, options.signal, 32 * 1024, options.processSandbox);
     const ffmpegVersion = version.stdout.split(/\r?\n/, 1)[0]?.trim();
     if (!ffmpegVersion) throw new Error("media backend did not report its version");
 
