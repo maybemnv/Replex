@@ -1,6 +1,6 @@
 # Commercial V1 execution plan
 
-14 December 2026. This is the active execution order. Commercial V1 is the first supported product release built on Project Schema V2 and service-contract v1. The earlier browser-first V1 POC remains compatibility history. See the [PRD](../REPLEX_V2_PRD.md), [readiness tracker](launch-readiness-tracker.md), [PR #30 review](pr-30-review.md), and [archived V2 task IDs](../archive/v2-implementation-history.md).
+14 December 2026. This is the active execution order. Commercial V1 is the first supported product release built on Project Schema V2 and service-contract v1. The earlier browser-first V1 POC remains compatibility history. See the [PRD](../REPLEX_V2_PRD.md), [readiness tracker](launch-readiness-tracker.md), [PR #30 review](pr-30-review.md), [archived V2 task IDs](../archive/v2-implementation-history.md), and [production planning context](production-planning-context.md).
 
 ## Target and sequence
 
@@ -11,6 +11,10 @@ Keep the typed reducer, immutable assets, revision and verification identities, 
 Critical path for the local-first target: **#30 → D1 → D2 → U1 and X1 → U2 → Q1 → H1 → G1**. E1 starts alongside U1/X1 and supplies U2 with the evaluation protocol. C1 starts after D2 when identity and offer decisions are ready and must finish before H1. X1 and U2 may overlap once their artifact and job interfaces are agreed. Recruit Q1 reviewers early and use operator-assisted trials for feedback before the completed U2 journey. X2 joins the path only if hosted media is selected.
 
 Effort is focused engineering time. Reserve roughly **16–28 engineer-weeks for the local-first path**, including integration/rework. For one primary developer at four focused days per week, plan **5–9 calendar months**. For 2–3 engineers sharing runtime, UX and release/commerce ownership, plan **3–5 months** given prompt decisions and available reviewers. Hosted media can add **3–6 engineer-weeks** and a separate security rehearsal. These are planning ranges, not dates. Packaging and commercially acceptable AI quality carry the largest uncertainty. Reviewer recruitment, legal review, sign-off, and provider access may add elapsed time.
+
+## Execution rules
+
+For each PR, retain the F/R mapping, dependencies, narrow scope, non-goals, likely modules, executable acceptance checks, risks and effort. Pin the actual reviewed SHA and update the tracker and affected docs with evidence when the PR lands. Use existing fixtures and targeted independent review for high-risk boundaries. Do not rerun the whole historical audit for every change. Treat required CI, observed behavior and contract integrity as merge controls, not skill-pack output or test-count targets. No rewrite, new platform abstraction, speculative scaling, paid call or provider provisioning without a demonstrated requirement and appropriate approval. A narrowly supported commercial V1 is not a disposable MVP.
 
 ## PRs in dependency order
 
@@ -23,20 +27,20 @@ Effort is focused engineering time. Reserve roughly **16–28 engineer-weeks for
 ### D1 · Consolidate execution and evidence docs · 0.5–2 days
 - **Deliverable / evidence:** F11, R-01/10/20. Changes prepared in this planning pass. Keep the PRD, ADRs, roadmap, tracker and handoff in their respective roles.
 - **Dependencies and approach:** Base the publishable docs on the disposition of #30. Update baseline pins if it merges or changes. Preserve dated evidence and archive old work orders. Likely files are README and the Docs index, PRD, architecture, v2 plan/tracker/roadmap/handoff.
-- **Acceptance / done:** All R IDs retained, score recalculates from row weights, changed links resolve, historical report unchanged. Run `git diff --check` and local Markdown link validation. Owner decisions explicitly pending.
+- **Acceptance / done:** All R IDs retained, score recalculates from row weights, changed links resolve, historical report unchanged. Run `git diff --check` and local Markdown link validation. Owner decisions explicitly pending. Preserve the discussion and superseded estimates in the linked planning context; do not copy them into current scores.
 - **Non-goals / risks:** No runtime changes or gate approvals. Preserve the pre-merge score and evidence as history.
 
 ### D2 · Production topology and contracts · 3–7 days
 - **Deliverable / evidence:** F07/F10/F11, R-10/11/12/13/14/15/16/19. Owner-reviewed ADRs and contract notes for platform, identity, trust, data custody, local/hosted split, crash recovery, supported media/capture and distribution.
 - **Dependencies and approach:** D1. Start at ADR-003/007/011/012, `src/service-contract/` and the local host interface. Compare local-only execution plus minimal commerce services with a hosted-media alternative. Record consequences for offline access, ownership, upgrades, project portability, budget and deletion.
-- **Acceptance / done:** One chosen support envelope, data-flow and trust diagram, one writer per project, explicit artifact and job contracts, and owners for privacy/availability. Record decisions and test contract examples via `npm test -- tests/service-contract.test.ts`.
+- **Acceptance / done:** One chosen support envelope, data-flow and trust diagram, one writer per project, explicit artifact and job contracts, and owners for privacy/availability. Record decisions and test contract examples via `npm test -- tests/service-contract.test.ts`. Confirm the first paying customer/workflow and support envelope before setting quality or performance thresholds. Establish required Check enforcement with the owner before subsequent runtime PRs merge; if repository permissions or plan restrictions prevent it, document the manual exact-head CI merge rule and owner. Record actual enforcement separately from a successful run.
 - **Non-goals / risks:** No default desktop framework, queue, database or provider. Avoid selecting topology by sunk cost. Hosted capture with credentials requires separate authorization and design.
 
 ### E1 · Live evaluation harness and bounded pilot · 1–3 weeks
 - **Deliverable / evidence:** F09, R-07/08/09/17/19. Extend existing evaluation tooling to replay first turns and follow-ups on authorized representative launch clips, recordings and mixed captures.
 - **Dependencies and approach:** D2 defines scope and cost policy. Use `src/evaluation.ts`, agent tools, fixture catalog, existing rendered artifact checks. Record prompts and model versions where consent permits, operations, output IDs and digests, attempt outcomes, elapsed time, usage and operator intervention. Include footage selection and failed/cancelled attempts.
 - **Acceptance / done:** Before running, preregister a task set, preservation assertions and thresholds. Test arithmetic, restart and no-provider fallback using `npm test -- tests/agent-v2-openai.test.ts tests/evaluation.test.ts`. After fresh budget/media approval, run real first-pass and follow-up trials, tracking time and cost per accepted export. Missing or failed trials remain visible.
-- **Non-goals / risks:** No model leaderboard or tool rewrite. Budget and provider variability can limit the pilot. Test text-only style preservation and access to layers beyond the summary cap before treating those workflows as supported.
+- **Non-goals / risks:** No model leaderboard or tool rewrite. Budget and provider variability can limit the pilot. Carry the [PR #30 agent review](pr-30-review.md) findings explicitly: fix aggregate usage overflow so a rejected response persists the blocked state, preserves safe totals and prevents the next reservation; reuse the adapter/ledger mock with prior usage, overflow and remaining budget. For text-only edits, use existing pinned-layer inspection and canonical operations to preserve omitted style fields, including non-default fonts/size/color and targets beyond the 32-layer summary. Plan the smallest bounded lookup or projection change if needed, and verify scripted behavior before an approved live recheck. Coordinate any contract changes with U2; do not promise the workflow on smoke evidence alone.
 
 ### U1 · Create, capture or import, and reopen · 2–4 weeks
 - **Deliverable / evidence:** F10, R-04/05/06/10/11/13/14/16. A real product shell and first complete journey on the selected host.
@@ -47,7 +51,7 @@ Effort is focused engineering time. Reserve roughly **16–28 engineer-weeks for
 ### X1 · Durable jobs, revision recovery, and artifact handoff · 2–4 weeks
 - **Deliverable / evidence:** F01–F03/F05/F07, R-03/04/05/07/12/13/14/15/17. Strengthen selected persistence and delivery paths for U2.
 - **Dependencies and approach:** #30, D2; coordinate shared endpoints with U1. Keep store/reducer semantics in `project-store.ts`, `local-jobs.ts`, render modules and host artifact handling. Define commit boundary, interrupted job recovery, scoped artifact access, history retention and project backup/restore. Reuse current job idempotency, receipts and verification.
-- **Acceptance / done:** Crash around source promotion, revision publication and job completion. Restart preserves one authoritative revision and verified artifact or reports a recoverable failure. Exercise disk-full, invalid bytes, duplicate/cancelled work and recovery using the store/job/render tests under `npm run check`. Download or play only permitted outputs bound to the pinned revision.
+- **Acceptance / done:** Crash around source promotion, revision publication and job completion. Restart preserves one authoritative revision and verified artifact or reports a recoverable failure. Exercise disk-full, invalid bytes, duplicate/cancelled work and recovery using the store/job/render tests under `npm run check`. Preserve the single-writer invariant; before allowing additional writers, fix the inverse project/content lock order identified in the [PR #30 review](pr-30-review.md) and use deterministic barriers to test overlapping capture/import batches, identical bytes, timeout, cancellation, rollback and subsequent mutations. Keep shared assets and authorized handles safe. Do not introduce a transaction framework for the already-serialized path. Download or play only permitted outputs bound to the pinned revision.
 - **Non-goals / risks:** No parallel mutation writers, storage migration or queue service unless D2 requires it. An optional hosted worker is X2.
 
 ### U2 · Edit, preview, revise, recapture, and export · 3–5 weeks
@@ -64,7 +68,7 @@ Effort is focused engineering time. Reserve roughly **16–28 engineer-weeks for
 
 ### X2 · Optional hosted media execution · 3–6 weeks if selected
 - **Deliverable / evidence:** F02/F03/F07, R-07/12/13/14/15/17/18. Persist verified artifacts and receipts, support retries, and confine each hosted media job.
-- **Dependencies and approach:** D2 decision, X1, Gate D before exposing hosted execution. Use existing cloud-render and renderer seams. Validate bounded render profiles before accepting jobs, persist output and receipt with collision-safe identity and scoped access, enforce CPU/memory/disk/time quotas and tenant isolation, and expire/delete artifacts.
+- **Dependencies and approach:** D2 decision, X1, Gate D before exposing hosted execution. Use existing cloud-render and renderer seams. Validate bounded render profiles before accepting jobs, persist output and receipt with collision-safe identity and scoped access, enforce CPU/memory/disk/time quotas and tenant isolation, and expire/delete artifacts. Carry the [PR #30 hosted review](pr-30-review.md): reject otherwise hash-valid jobs outside planner limits (dimensions, fps, duration, transforms) before worker startup; reject duplicate or missing object entries at validation; bind immutable receipt identity to transport and output identities so different transport refs cannot overwrite a prior receipt. Reuse parity and sandbox fixtures for invalid bytes, caller mutation, outside-file/network references, cleanup and fail-closed unsupported execution. Validate the actual provider boundary rather than extending the macOS experiment into a generic sandbox.
 - **Acceptance / done:** Run approval-scoped staging parity, quota, restart/retry/duplicate/cancel, cross-tenant denial, deletion and provider-cost checks. Prove no partial publication or orphaned accepted receipt on worker failures. Include failure recovery and direct readback after temp cleanup.
 - **Non-goals / risks:** No generic sandbox framework or hosted browser credentials. If local-only is selected, explicitly record deferred scope in D2 and obtain owner acceptance before considering any tracker denominator change.
 
@@ -76,7 +80,7 @@ Effort is focused engineering time. Reserve roughly **16–28 engineer-weeks for
 
 ### H1 · Production hardening and release rehearsal · 2–4 weeks
 - **Deliverable / evidence:** F04/F05/F07/F08, R-02/03/07/12–19. Supported packages, operational measurement, security review, support and rollback.
-- **Dependencies and approach:** Q1/U2/X1/C1 and X2 if selected. Use existing CI, one supported platform and one staging path. Measure user journey latency, cost, RSS/disk and failure recovery with declared workloads and hardware. Confirm redistributable binaries/fonts, open-source notices and update safety.
+- **Dependencies and approach:** Q1/U2/X1/C1 and X2 if selected. Use existing CI, one supported platform and one staging path. Measure user journey latency, cost, RSS/disk and failure recovery with declared workloads and hardware. Confirm redistributable binaries/fonts, open-source notices and update safety. Resolve the PR #30 preflight/engines discrepancy for the selected supported Node policy and pin distributed FFmpeg/ffprobe and font versions; do not promise untested Node/OS combinations. Verify the required Check rule established during D2 and preserve actual logs, skip reasons and advisory results.
 - **Acceptance / done:** Required CI on the protected branch, clean install/export/upgrade/rollback and migration/restore with retained fixtures. Run `npm ci`, declared toolchain preflight, `npm run check`, packaged UI E2E, audit, failure-injection drills and content-free incident/support rehearsal. Close security findings and define service/support ownership.
 - **Non-goals / risks:** No large matrix, speculative scaling or launch by CI status alone. License, OS signing, deletion and breach response need explicit evidence.
 
@@ -89,7 +93,7 @@ Effort is focused engineering time. Reserve roughly **16–28 engineer-weeks for
 ## Owner decisions
 
 1. Choose the first paying user, supported workflow, media lengths/formats, capture targets, and first supported OS/hardware. Decide whether account access and offline operation are required.
-2. Choose where projects, model credentials, and media live. Decide whether hosted media is required for V1 and who owns recovery, security and deletion.
+2. Approve required CI enforcement or its documented manual fallback, then choose where projects, model credentials, and media live. Decide whether hosted media is required for V1 and who owns recovery, security and deletion.
 3. Approve representative media, a fresh evaluation budget, three independent reviewers, and quality/correction/spend thresholds before paid evaluation.
 4. Choose pricing, refunds/support commitments, distribution channel, retention and consent terms. Assign security, release and incident owners.
 5. Require launch evidence and explicit Gate G authorization before accepting customers.
