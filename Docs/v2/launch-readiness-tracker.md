@@ -5,7 +5,7 @@
 - Pre-merge main: `a32554f88570f98126e1fd62370e5e277ced6238`. The audit’s runtime evidence applies to this historical baseline.
 - Reviewed PR #30 head: `7419edfff1ec2edeada4c9d3d8f8d9c54ee4a35f`. Candidate CI verified 478 passing, one platform skip and zero advisories.
 - Current main: `c4b8f4b5cd030abdbc613daddebee8feff105bfe`. PR #30 merged and its verified source tree matches this commit.
-- Commercial V1 is **NO-GO** in every case below. Gate D is open, Gate G is unauthorized. No weight or row is removed pending topology approval.
+- Commercial V1 is **NO-GO** in every case below. Gate D is open, Gate G is unauthorized. No weight or row is removed pending topology approval. The [planning context](production-planning-context.md) preserves earlier estimates and the rationale for targeting commercial V1; it is not a scoring source.
 
 ## Stable tracker rows
 
@@ -13,20 +13,20 @@
 | --- | --- | --- | --- |
 | R-01 | Baseline pinned and review reconciled. | Repeat at changes to main, candidate or scope. | D1 |
 | R-02 | Clean install and build, configured suite had one watcher failure. | Candidate CI passed one macOS toolchain; verify selected distribution environment. | 30, H1 |
-| R-03 | Duplicate batch deadlock and watcher race. | Duplicate, cancellation and mutation regressions pass. Crash, slow stream and resource failures remain broader acceptance. | 30, X1, H1 |
+| R-03 | Duplicate batch deadlock and watcher race. | Duplicate, cancellation and mutation regressions pass. Crash, slow stream and resource failures remain broader acceptance. Inverse lock ordering must be resolved before allowing additional writers; keep the single-writer invariant until then. | 30, X1, H1 |
 | R-04 | Bounded typed reducer, frozen wire and migration/replay. | Prove packaged upgrade and recovery with original data retained. | X1, H1 |
 | R-05 | Bounded media import with batch and tool option gaps. | Candidate closes F01/F06; limits and supported packaging still apply. | 30, U1, X1 |
 | R-06 | Bounded guarded capture and selective recapture tested. | Validate approved capture on chosen host and unrelated state preservation in real journey. | U1, U2 |
-| R-07 | Verified local exports; cloud transport/receipt defects. | Candidate returns bound receipts and protects worker reads; user artifact delivery remains. | 30, X1, X2 |
-| R-08 | Scripted edit and budget-control evidence. | Partial live smoke and accounting/inspection checks; final preservation and representative quality open. | 30, E1, Q1 |
+| R-07 | Verified local exports; cloud transport/receipt defects. | Candidate returns bound receipts and protects worker reads; user artifact delivery remains. Hosted receipt identity and readback must survive retries and distinct transport references. | 30, X1, X2 |
+| R-08 | Scripted edit and budget-control evidence. | Partial live smoke and accounting/inspection checks; final preservation and representative quality open. Aggregate-budget overflow blocking and pinned-layer style preservation/access beyond the summary cap remain E1 acceptance. | 30, E1, Q1 |
 | R-09 | 0/3 independent reviews; correction times not measured. | Actual timed field review and publish/send intent required. | Q1 |
 | R-10 | No commercial platform, topology, support or privacy selection. | Record owner decisions, scope and operating budgets. | D2 |
 | R-11 | Owner confirms no frontend. | Complete the real supported journeys and accessible recovery. | U1, U2 |
-| R-12 | Portable local cloud experiment; F02/F03/F07 defects. | Candidate proves bounded macOS execution, returned receipts and parity. Hosted isolation, quotas and durable publishing remain open. | D2, X2 if selected |
+| R-12 | Portable local cloud experiment; F02/F03/F07 defects. | Candidate proves bounded macOS execution, returned receipts and parity. Hosted isolation, quotas, frozen-job profile enforcement, duplicate/missing envelope entry rejection and collision-safe durable publishing remain open. | D2, X2 if selected |
 | R-13 | Single-owner persisted jobs with limited recovery proof. | Candidate removes same-batch lock cycle. Prove crash/retry finalization and disk failure for launch. | X1, H1 |
 | R-14 | Bounded loopback token and Host/origin controls. | Prove packaged custody, scoped artifact access and chosen commercial authorization. | U1, X1, C1 |
 | R-15 | Typed/sanitized boundaries and advisory inventory; privacy gaps. | Candidate’s zero-advisory result and scoped confinement do not close consent, deletion or licensing. | X2, C1, H1 |
-| R-16 | No required CI test workflow or commercial packaging proof. | Candidate adds and passes CI. Required rules, installer and upgrade/rollback proof pending. | 30, H1 |
+| R-16 | No required CI test workflow or commercial packaging proof. | Candidate adds and passes CI. Required Check enforcement is due before subsequent runtime PRs merge (D2); installer, supported runtime/toolchain and upgrade/rollback proof remain pending. | 30, D2, H1 |
 | R-17 | Fixture limits only; representative envelope unmeasured. | Measure latency and resources with failure/recovery and actual workloads. | E1, X1, H1 |
 | R-18 | Local job events and errors. | Prove consented diagnostics, incident drill and named support ownership. | C1, H1 |
 | R-19 | Operator demo entry only. | Prove onboarding, economics, entitlements and payment lifecycle for selected offer. | Q1, C1 |
