@@ -13,6 +13,7 @@ Commercial V1 uses the V2 core. Each active document owns one kind of decision. 
 | ACTIVE | [Frontend handoff](v2/frontend-handoff.md) | Integration boundaries, capabilities and UX contract |
 | ACTIVE | [Fixture catalog](poc/FIXTURE_CATALOG.md) | Reusable fixture scenarios. Dated pass/merge labels are historical |
 | HISTORICAL | [Launch audit](v2/launch-audit-report.md), [remediation](v2/audit-remediation.md), [PR #30 review](v2/pr-30-review.md), [October demo validation](v2/local-demo-validation.md) | Pinned findings and evidence |
+| HISTORICAL | [Production planning context](v2/production-planning-context.md) | Owner intent, external architecture assessment, earlier estimates, review principles and decision rationale; not a second plan |
 | HISTORICAL | [Original PRD](PRD.md), [technical POC](poc/technical_poc.md), [POC tasks](poc/task.md), [seed launch tracker](Replex_Launch_Readiness_Tracker.md) | Original scope, compatibility intent and evidence |
 | HISTORICAL | [Early architecture](Architrure.md), [Diffusion Studio research](DIFFUSION_STUDIO_TAKEAWAYS.md) | Design history |
 | HISTORICAL | [FFmpeg research](v2/ffmpeg-skill-spike.md), [retained measurement artifacts](v2/research/ffmpeg-skill-v1.26.0/README.md), [motion spike](v2/motion-spike-report.md), [capture network proposal](v2/demo-capture-network-proposal.md), [V2-901 design](v2/v2-901-selective-recapture-design.md) | Evidence and rationale. Accepted ADRs govern any active rules |
