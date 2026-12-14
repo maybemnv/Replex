@@ -1,12 +1,12 @@
 # Replex V2 frontend handoff for Gurbaaz
 
-**Status (21 October 2026):** The local runtime supports immutable video/image/audio imports, semantic operations, agent edits with persisted conversations, browser capture and selective recapture, revision verification, and preview/final render jobs. The bounded `camera-push.v1` motion path is implemented. The final demo branch passed its build and all 455 tests; the actual demo exported a six-second 1080p H.264 MP4 and retained a project listed by discovery after shutdown. PR #23's validation blocker is repaired and its default suite passes 375 tests. The PR stack remains unmerged; see the [validation record](local-demo-validation.md). Gate D remains deferred by owner decision: independent human reviews are 0/3 and correction times are unmeasured. Live-provider quality and production readiness remain unproven.
+**Status (14 December 2026):** No frontend exists. The loopback runtime and CLI exercise import, capture, typed edits, preview, verification, recapture and export. Adopt only live-advertised capabilities. Commercial integration is sequenced in the [execution plan](implementation-plan.md).
 
 **Backend source of truth:** [`../architecture/REPLEX_V2.md`](../architecture/REPLEX_V2.md) for architecture and [`../../src/service-contract/index.ts`](../../src/service-contract/index.ts) for transport-independent schemas/types
 
 **Contract/discovery decision:** [`../architecture/ADR-007-service-contract-v1.md`](../architecture/ADR-007-service-contract-v1.md)
 
-**Contract timing:** Gurbaaz can mock against the V2-104 wire v1 types and fixtures. V2-702 adds a host-only import authorization bridge and `asset_import` job without changing service-contract v1.
+**Contract baseline:** The V2-104 wire v1 types and fixtures and V2-702 host-only import authorization bridge are available. Only the host may authorize user-selected local files.
 
 ## Product experience
 
@@ -195,25 +195,11 @@ monotonic sequence numbers.
 - [ffmpeg-skill spike and PARTIAL-GO decision](ffmpeg-skill-spike.md) (research only; no runtime dependency or backend adapter)
 
 
-### Requires backend implementation later
+### Live integration boundaries
 
-Use the finalized contract types now; wait for a live backend before:
+Integrate the implemented loopback runtime after selecting the supported host. Host supervision, token custody, authorized preview/export playback, and packaged reconnect behavior still require product integration. Use event sequence numbers and authoritative snapshots on resync. Read capabilities before exposing controls. Resumable upload, hosted execution and editable capture provenance require separate decisions.
 
-- wiring commands to a live service;
-- wiring real file tokens or resumable upload sessions;
-- assuming event transport or reconnect semantics;
-- rendering exact manual controls from capability schemas;
-- enabling local/cloud selection;
-- implementing preview asset URL lifetime/caching rules;
-- promising browser capture steps or editable provenance fields.
-
-The local runtime implements bounded loopback async transport and persisted
-project/job recovery for semantic-operation and asset-import jobs. Frontend
-integration must follow the live capability set and must not assume evidence,
-agent, capture, recapture, verify, preview, or render jobs beyond those the live
-capability set advertises. Broader process
-supervision, cloud targets, and backend-specific motion controls remain deferred
-until their services advertise those capabilities.
+The wire contract carries job state and revision pins. Local job support includes operations, import, agent edit, capture, recapture, verification and preview/final render. Verify supported cancellation, cursor resync and stale revision behavior through real host integration.
 
 ### Do not assume yet
 

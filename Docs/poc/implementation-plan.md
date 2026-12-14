@@ -1,5 +1,7 @@
 # Release Replay POC Implementation Plan
 
+**SUPERSEDED.** Archived in place as a POC work order. For current development use the [active execution plan](../v2/implementation-plan.md) and [repository quick start](../../README.md#quick-start).
+
 > **For agentic workers:** Execute `Docs/poc/task.md` in dependency order. The POC is disposable evidence, not a production foundation.
 
 **Goal:** Prove that an approved browser flow can produce a reproducible scene project and that one reasoning model can edit it through bounded tools, render it, and preserve unrelated edits during selective recapture.

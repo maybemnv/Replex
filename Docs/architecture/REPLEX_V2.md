@@ -1,6 +1,6 @@
 # Replex V2 architecture
 
-**Status:** Normative architecture. The V2 Core Foundation is implemented; PR-A is sealing service-contract v1. Local media runtime and later phases remain unimplemented and gated.
+**Status:** Active architecture. The V2 core, bounded local media path and service-contract v1 are implemented. Commercial topology and packaging await the [execution plan’s topology decision](../v2/implementation-plan.md).
 
 **Date:** 19 September 2026
 

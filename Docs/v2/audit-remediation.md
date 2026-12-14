@@ -1,6 +1,6 @@
 # Critical audit remediation
 
-13 December 2026. Local working-tree fixes for the [6 December audit](launch-audit-report.md). No deployment, merge, or release authorization.
+13 December 2026. PR #30 candidate fixes for the [6 December audit](launch-audit-report.md). No deployment, merge, or release authorization.
 
 ## Finding status
 
@@ -19,11 +19,11 @@
 
 ## Verification
 
-The repeatable check is `npm run check`. It runs TypeScript, toolchain preflight, all repository tests, and the dependency audit. It makes no paid provider calls. The new macOS CI workflow runs the same command with Node 26.15.0, bundled Chromium, and Homebrew `ffmpeg-full`. The workflow has not run remotely during this task.
+The repeatable check is `npm run check`. It runs TypeScript, toolchain preflight, all repository tests, and the dependency audit. It makes no paid provider calls. The new macOS CI workflow runs the same command with Node 26.15.0, bundled Chromium, and Homebrew `ffmpeg-full`. The local implementation pass ended before remote CI; the later run is recorded below.
 
 Local verification uses Node 26.15.0 and FFmpeg/ffprobe 9.1 from `/opt/homebrew/opt/ffmpeg-full/bin`. It uses the standard macOS Arial font. The first integration run exposed additional system-alias comparisons in inspection, motion, render, and preview evidence. Those consumers now use the same narrow normalization helper. Two rollback fault-injection tests now compare against the store's actual canonical path.
 
-The integrated check passed with 477 tests passing, one platform-specific skip, and zero npm advisories. The subsequent layer-inspection change passed 48 focused tests and the TypeScript build. The full suite was not rerun after that change. Local logs and paid-run traces remain in ignored `work/critical-audit-fixes/`.
+The integrated check passed with 477 tests passing, one platform-specific skip, and zero npm advisories. The subsequent layer-inspection change passed 48 focused tests and the TypeScript build. The subsequent [GitHub Actions check](https://github.com/maybemnv/Replex/actions/runs/49101731487/job/151041174893) on the PR #30 candidate passed 478 tests with one platform-specific skip and zero npm advisories. See the [pinned review](pr-30-review.md) for the current verdict and limits. Local logs and paid-run traces remain in ignored `work/critical-audit-fixes/`.
 
 ## Live evaluation and spending
 
@@ -47,4 +47,4 @@ The parent inspected the actual diffs. An independent review identified batch ti
 
 Gate D remains open. No frontend has been built or audited. A successful local cloud experiment does not approve hosted execution. The cloud policy permits directory metadata, explicitly approved native runtime files, shared loader caches, and the selected font. It does not establish CPU or memory quotas, resistance to native decoder exploitation, or production tenant isolation. Direct local import and rendering continue to rely on the trusted host.
 
-The original audit and tracker remain historical snapshots. These fixes do not retroactively alter their recorded results or grant Gate G approval.
+The December 6 audit remains a historical snapshot. The [readiness tracker](launch-readiness-tracker.md) records the current main and candidate separately. Gate G remains open.

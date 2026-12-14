@@ -1,5 +1,7 @@
 # Local demo validation — 21 October 2026
 
+**HISTORICAL.** Preserved October results. The [readiness tracker](launch-readiness-tracker.md) and [PR #30 review](pr-30-review.md) own current status.
+
 The final stacked branch passed its build and full suite: **64 files, 455 tests**, exit code 0. The one-command demo exported a valid video and left its project discoverable after shutdown. PR #23's validation blocker is repaired: its build and default `npm test` command now pass **55 files, 375 tests**, exit code 0. No PRs were merged or retargeted during this validation.
 
 These results apply to the commits below, before this documentation update. The #23 row records the repaired commit; its earlier failing commit was `e3bd067b62f1f1893be874c6a4f5ba56539cf867`. The original checklist and follow-up report are in the [Notion validation note](https://app.notion.com/p/3ff46794579c8107b299fa298f0e78c4).

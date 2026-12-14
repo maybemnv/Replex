@@ -1,5 +1,7 @@
 # Release Replay Production Stack
 
+**SUPERSEDED.** Archived in place for reference. The [active execution plan](../v2/implementation-plan.md) governs sequencing. Historical stack choices and gates are not authorized work orders.
+
 > **Superseded conditional direction.** This pre-V2 stack is retained for history and does not authorize production. Any future production proposal must follow the V2 evidence gate in [`../v2/implementation-plan.md`](../v2/implementation-plan.md) and receive explicit approval.
 
 ## 1. Decision status

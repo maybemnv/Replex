@@ -1,6 +1,6 @@
 # Replex V2 product requirements
 
-**Status:** Architecture-approved POC definition; features are not implemented
+**Status:** Active product requirements. The bounded local runtime has technical evidence. Commercial requirements below remain to be validated.
 
 **Normative architecture:** [`architecture/REPLEX_V2.md`](architecture/REPLEX_V2.md)
 
@@ -10,11 +10,17 @@ Replex turns product flows, uploaded footage, or both into an editable video com
 
 It is differentiated from a generic AI video editor by understanding both media and the software behavior that produced browser-derived footage.
 
-## Primary POC user and job
+## Primary user and job
 
 A technical founder or small product team needs a credible launch, release, or product video without repeatedly recapturing and rebuilding it. They can start from an approved browser flow, existing footage, or a mixture, then ask for a concise edit and refine the same project through follow-up prompts.
 
-## POC hypotheses
+## Commercial V1 acceptance
+
+A new supported customer can create and reopen a project, acquire approved browser footage or use uploaded media, refine an edit over multiple turns, correct it with bounded controls, selectively recapture a changed scene, and export a verified video. Failed or interrupted work offers a clear recovery path and does not destroy canonical revisions or original media.
+
+Support a declared platform and media envelope, verified install and upgrade, scoped access and artifact delivery, retention and deletion, customer onboarding and support, and account entitlement and billing where the offer requires them. Measure costs per accepted export, user correction time and publication intent. Independent target-user validation and explicit Gate G release authorization are required. The owner selects topology, privacy and support commitments before they become implementation requirements. See [execution plan](v2/implementation-plan.md) and [readiness tracker](v2/launch-readiness-tracker.md).
+
+## POC hypotheses and evidence history
 
 Within an approximate, non-mandatory ceiling of ₹100,000, prove the smallest coherent loop:
 
@@ -65,7 +71,7 @@ create/open project
 
 Passing engineering checks alone does not authorize production. A gate report must state `productionAuthorized: false` until a separate explicit decision.
 
-## Scope control
+## Historical POC scope control
 
 The POC uses one project workspace, one primary composition, a small semantic operation set, selected evidence rather than full-video context, local files, existing browser capture, one media adapter candidate, and one motion backend candidate. Spend follows evidence needs; ₹100,000 is a ceiling, not a target.
 
@@ -75,7 +81,7 @@ Explicitly deferred: professional NLE breadth, After Effects parity, large effec
 
 | State | Meaning |
 |---|---|
-| Implemented V1 | Current browser-first POC code and retained evidence |
+| Historical V1 POC | Browser-first code and retained evidence. Commercial V1 uses the V2 core. |
 | Architecture-approved V2 | Contracts and decisions in the V2 docs |
 | Experimental | ffmpeg-skill adapter, Remotion/motion backend, and cloud render spikes until gated |
 | Planned | Dependency-ordered work in [`v2/implementation-plan.md`](v2/implementation-plan.md) |
