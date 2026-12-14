@@ -1,5 +1,7 @@
 # Replex POC Completion and Minimal PWA Implementation Plan
 
+**SUPERSEDED.** Historical POC/PWA work order. The [active execution plan](../../v2/implementation-plan.md) governs current work.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Finish the Release Replay POC with attributable live evidence, record a production-readiness handoff without deploying production, then add a minimal installable PWA on a dependent branch from PR #8.

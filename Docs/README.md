@@ -1,32 +1,26 @@
 # Replex documentation index
 
-This index separates shipped behavior from historical plans and proposed Replex V2 work. Documentation never proves implementation.
+Commercial V1 uses the V2 core. Each active document owns one kind of decision. Dated evidence and old work orders are retained so their claims can be traced.
 
-| Status | Document | Purpose |
-|---|---|---|
-| Current implementation | [`poc/task.md`](poc/task.md) | Latest POC evidence and formal gate status |
-| Historical | [`PRD.md`](PRD.md) | Original Release Replay product thesis and POC gates |
-| Historical | [`poc/technical_poc.md`](poc/technical_poc.md) | Implemented V1/POC architecture |
-| Historical | [`poc/implementation-plan.md`](poc/implementation-plan.md) | Original POC implementation plan |
-| Historical | [`Architrure.md`](Architrure.md) | Early architecture sketch |
-| Historical research | [`DIFFUSION_STUDIO_TAKEAWAYS.md`](DIFFUSION_STUDIO_TAKEAWAYS.md) | Research that informed the original compiler model |
-| Conditional legacy plan | [`production/prod_stack.md`](production/prod_stack.md) | Pre-V2 production direction; not authorized or current architecture |
-| Conditional legacy plan | [`production/implementation-plan.md`](production/implementation-plan.md) | Pre-V2 production plan; superseded for sequencing |
-| V2 architecture | [`architecture/REPLEX_V2.md`](architecture/REPLEX_V2.md) | Normative approved architecture; see the roadmap for implemented coverage |
-| V2 product specification | [`REPLEX_V2_PRD.md`](REPLEX_V2_PRD.md) | Product definition, POC scope, and evidence gates |
-| Proposed V2 decisions | [`architecture/ADR-001-media-composition-core.md`](architecture/ADR-001-media-composition-core.md) | Media composition is canonical |
-| Proposed V2 decisions | [`architecture/ADR-002-media-backends.md`](architecture/ADR-002-media-backends.md) | Replaceable execution backends |
-| Proposed V2 decisions | [`architecture/ADR-003-local-cloud-execution.md`](architecture/ADR-003-local-cloud-execution.md) | One protocol, local and cloud executors |
-| Proposed V2 decisions | [`architecture/ADR-004-ffmpeg-skill.md`](architecture/ADR-004-ffmpeg-skill.md) | ffmpeg-skill adoption boundary |
-| Implementation plan | [`v2/implementation-plan.md`](v2/implementation-plan.md) | Dependency-ordered work for future coding agents |
-| Roadmap | [`v2/roadmap.md`](v2/roadmap.md) | Budget-aware phases and gates |
-| Validation evidence | [`v2/local-demo-validation.md`](v2/local-demo-validation.md) | 21 October local demo and PR #23–#28 checks; final branch passes 455 tests, repaired PR #23 passes 375 |
-| Frontend handoff | [`v2/frontend-handoff.md`](v2/frontend-handoff.md) | Gurbaaz's UX and contract handoff |
+| Status | Document | Responsibility |
+| --- | --- | --- |
+| ACTIVE | [README](../README.md) | Repository entry and local commands |
+| ACTIVE | [V2 PRD](REPLEX_V2_PRD.md) | Product requirements and acceptance |
+| ACTIVE | [V2 architecture](architecture/REPLEX_V2.md) and [accepted ADRs](architecture/) | Design and rationale |
+| ACTIVE | [Roadmap](v2/roadmap.md) | Milestones and gates |
+| ACTIVE | [Implementation plan](v2/implementation-plan.md) | Single dependency-ordered commercial execution plan |
+| ACTIVE | [Launch tracker](v2/launch-readiness-tracker.md) | Verified status, stable IDs and readiness scoring |
+| ACTIVE | [Frontend handoff](v2/frontend-handoff.md) | Integration boundaries, capabilities and UX contract |
+| ACTIVE | [Fixture catalog](poc/FIXTURE_CATALOG.md) | Reusable fixture scenarios. Dated pass/merge labels are historical |
+| HISTORICAL | [Launch audit](v2/launch-audit-report.md), [remediation](v2/audit-remediation.md), [PR #30 review](v2/pr-30-review.md), [October demo validation](v2/local-demo-validation.md) | Pinned findings and evidence |
+| HISTORICAL | [Production planning context](v2/production-planning-context.md) | Owner intent, external architecture assessment, earlier estimates, review principles and decision rationale; not a second plan |
+| HISTORICAL | [Original PRD](PRD.md), [technical POC](poc/technical_poc.md), [POC tasks](poc/task.md), [seed launch tracker](Replex_Launch_Readiness_Tracker.md) | Original scope, compatibility intent and evidence |
+| HISTORICAL | [Early architecture](Architrure.md), [Diffusion Studio research](DIFFUSION_STUDIO_TAKEAWAYS.md) | Design history |
+| HISTORICAL | [FFmpeg research](v2/ffmpeg-skill-spike.md), [retained measurement artifacts](v2/research/ffmpeg-skill-v1.26.0/README.md), [motion spike](v2/motion-spike-report.md), [capture network proposal](v2/demo-capture-network-proposal.md), [V2-901 design](v2/v2-901-selective-recapture-design.md) | Evidence and rationale. Accepted ADRs govern any active rules |
+| HISTORICAL | [Selective recapture plan](superpowers/plans/2026-09-27-selective-browser-recapture.md), [cloud spike plan](superpowers/plans/2026-12-03-cloud-render-spike.md), [cloud spike spec](superpowers/specs/2026-12-03-cloud-render-spike-design.md) | Completed design and implementation history |
+| SUPERSEDED | [V2 implementation history](archive/v2-implementation-history.md), [POC execution plan](poc/implementation-plan.md), [POC operator instructions](poc/DEPLOYMENT.md), [POC/PWA plan](superpowers/plans/2026-09-09-replex-poc-completion-and-pwa.md) | Archived work orders. Keep IDs and history |
+| SUPERSEDED | [Production plan](production/implementation-plan.md), [production tasks](production/task.md), [production stack](production/prod_stack.md) | Archived in place. Candidate technologies and old thresholds carry no current mandate |
 
-## Status vocabulary
+All ADRs 001–012 are retained as accepted decisions with their original scope. Two historical ADRs share 008. Cite the full filename to distinguish [native evidence](architecture/ADR-008-native-v2-evidence-provider.md) from [geometry](architecture/ADR-008-v2-transform-geometry.md). Use service schema and [contract fixtures](../src/service-contract/fixtures.ts) to confirm advertised behavior.
 
-- **Implemented:** present in source and covered by repository checks.
-- **Technically evidenced:** retained execution evidence exists; this does not imply product usefulness.
-- **Architecture-approved:** the intended V2 design is approved; implementation status is recorded separately in the roadmap.
-- **Planned:** ordered future work with an acceptance gate.
-- **Experimental:** a candidate that requires a spike or legal/technical evaluation.
+The cleanup updated the active entry points and added status labels to old work orders. It moved the previous V2 execution text to the archive, kept the December 6 audit unchanged, and retained historical evidence and reference paths. No file was classified REDUNDANT for deletion.

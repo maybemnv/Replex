@@ -1,5 +1,7 @@
 # Release Replay Production Tasks
 
+**SUPERSEDED.** Archived in place for reference. The [active execution plan](../v2/implementation-plan.md) governs sequencing. Historical stack choices and gates are not authorized work orders.
+
 > This backlog is dormant until `PROD-0` passes. Execute milestones in order and retain the POC's single validated operation boundary.
 
 - [ ] PROD-0: Confirm production gate

@@ -1,5 +1,7 @@
 # Release Replay POC operator handoff
 
+**SUPERSEDED.** Archived in place as a POC work order. For current development use the [active execution plan](../v2/implementation-plan.md) and [repository quick start](../../README.md#quick-start).
+
 ## Status
 
 This is a local-only POC. The commands below produce local fixture evidence; they do not authorize production or establish a POC PASS. The gate remains defined by `Docs/PRD.md`, and `src/evaluation.ts` computes its decision.

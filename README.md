@@ -2,7 +2,7 @@
 
 > **V2 direction:** Media composition is the project; browser capture is one intelligent media source.
 
-**Repository status (21 October 2026):** The V2 local POC is technically complete through Gate E. The final demo branch passed its build and all 455 tests; the demo exported a six-second 1920×1080 H.264 MP4 and remained discoverable after shutdown. PR #23's inherited path-fixture failure and parallel-suite timeouts are repaired; its build and default test command now pass all 375 tests. The PR stack remains unmerged. See the [validation record](Docs/v2/local-demo-validation.md) for commit IDs, tool versions, and evidence. Gate D (independent human review and correction-time evidence) is deferred, not waived. The historical V1 formal product gate remains `REWORK` for that evidence gap.
+**Repository status (14 December 2026):** Main contains a bounded local V2 engine and scripted developer demo. PR #30 merged into main after its macOS check passed. Commercial V1 builds on this core. Gate D remains open, and Gate G has no authorization. See the [execution plan](Docs/v2/implementation-plan.md), [readiness tracker](Docs/v2/launch-readiness-tracker.md), and [PR #30 review](Docs/v2/pr-30-review.md).
 
 Replex V2 is implemented as a bounded local POC. Gates A–C (model/contract, media, agent) and Gate E (differentiation) have technical evidence. The core includes:
 
@@ -12,7 +12,7 @@ Replex V2 is implemented as a bounded local POC. Gates A–C (model/contract, me
 - selective browser recapture in a mixed project, with machine-readable preservation evidence
 - a local executor serving import, operation, agent-edit, browser capture and recapture, verification, and preview/final render jobs over loopback HTTP and a command CLI, with long-running jobs cancellable until they commit
 
-Gate E (differentiation) has bounded technical evidence: over HTTP, a project captures an approved flow, composes a scene with an upload, recaptures that scene after a product change, verifies, and exports a final render. Still open: Gate D (independent human review; the existing reviews are synthetic and correction time is unmeasured). The agent workflow is proven with a deterministic scripted model only; no live-model quality is claimed. The cloud portability harness now proves object-referenced render execution in an isolated worker with local-output parity. Hosted cloud rendering, provider cost, and production remain undecided. See the [V2 roadmap](Docs/v2/roadmap.md) for gate status, and start with the [documentation index](Docs/README.md), [V2 architecture](Docs/architecture/REPLEX_V2.md), and [V2 PRD](Docs/REPLEX_V2_PRD.md).
+The local workflow can capture, import, apply typed edits, recapture one scene while preserving unrelated changes, and export a verified result. Live model evidence is partial, human reviews stand at 0/3, and no frontend exists. The cloud bundle worker remains a bounded experiment.
 
 ## Product evolution
 
@@ -71,7 +71,7 @@ flowchart TD
 
 The manifest revision is authoritative. The model proposes; tools validate; the reducer mutates; verification authorizes; the renderer translates a `RenderJob` to fixed FFmpeg argv. No model-authored shell, JS, or filtergraph.
 
-Full constraints: `Docs/poc/technical_poc.md:5-6`. Production direction (gated): `Docs/production/prod_stack.md`.
+Full constraints: `Docs/poc/technical_poc.md:5-6`. Commercial execution: [active plan](Docs/v2/implementation-plan.md).
 
 ---
 
@@ -250,14 +250,14 @@ Checks before render: approved flow completed, every expected checkpoint reached
 | [`Docs/README.md`](Docs/README.md) | Status-labelled documentation index |
 | [`Docs/architecture/REPLEX_V2.md`](Docs/architecture/REPLEX_V2.md) | Normative V2 architecture; partly implemented (see roadmap) |
 | [`Docs/REPLEX_V2_PRD.md`](Docs/REPLEX_V2_PRD.md) | V2 product definition and POC scope |
-| [`Docs/v2/implementation-plan.md`](Docs/v2/implementation-plan.md) | Dependency-ordered implementation plan with per-slice status and validation records |
+| [`Docs/v2/implementation-plan.md`](Docs/v2/implementation-plan.md) | Dependency-ordered commercial V1 work |
 | [`Docs/v2/roadmap.md`](Docs/v2/roadmap.md) | V2 phases, decision gates, and current gate status |
-| [`Docs/v2/local-demo-validation.md`](Docs/v2/local-demo-validation.md) | PR #23–#28 validation results, exact commits, toolchain, and merge blocker |
+| [`Docs/v2/local-demo-validation.md`](Docs/v2/local-demo-validation.md) | Historical PR #23–#28 validation results |
 | [`Docs/v2/frontend-handoff.md`](Docs/v2/frontend-handoff.md) | Gurbaaz frontend handoff |
-| [`Docs/PRD.md`](Docs/PRD.md) | Normative POC scope, requirements POC-01…POC-20, pass/fail gates |
+| [`Docs/PRD.md`](Docs/PRD.md) | Historical POC scope, requirements POC-01…POC-20, pass/fail gates |
 | [`Docs/poc/technical_poc.md`](Docs/poc/technical_poc.md) | Minimal local architecture, data model, contracts |
-| [`Docs/poc/implementation-plan.md`](Docs/poc/implementation-plan.md) | Spec for agentic workers |
-| [`Docs/poc/task.md`](Docs/poc/task.md) | Dependency-ordered tasks POC-1…POC-15 |
+| [`Docs/poc/implementation-plan.md`](Docs/poc/implementation-plan.md) | Superseded POC execution plan |
+| [`Docs/poc/task.md`](Docs/poc/task.md) | Historical task and evaluation evidence |
 | [`Docs/poc/FIXTURE_CATALOG.md`](Docs/poc/FIXTURE_CATALOG.md) | App definitions and expected metadata |
 | [`Docs/DIFFUSION_STUDIO_TAKEAWAYS.md`](Docs/DIFFUSION_STUDIO_TAKEAWAYS.md) | Research basis for the compiler model |
 | [`Docs/Architrure.md`](Docs/Architrure.md) | Early agent → media → edit → FFmpeg sketch |
@@ -265,9 +265,9 @@ Checks before render: approved flow completed, every expected checkpoint reached
 
 ---
 
-## Stacked branches
+## Historical POC branch stack
 
-This repo uses a stacked PR series (do not squash history when reviewing):
+The original POC was developed in this stack:
 
 ```
 main
@@ -277,13 +277,13 @@ main
              └─ poc/deploy    # operations, verify, render, agent, reconcile
 ```
 
-Each branch targets its parent. Local worktrees live under `C:/tmp/Replex-poc-*`. Keep `node_modules` and `projects/` gitignored.
+See the active plan for current PR dependencies.
 
 ---
 
-## POC tasks
+## Historical POC tasks
 
-Track via `Docs/poc/task.md`. Critical path: `POC-1 → POC-2 → … → POC-6` (first MP4) → `POC-9` (first agent draft) → `POC-12` (agent edits survive recapture) → `POC-13–POC-15` (adversarial evaluation and gate decision).
+The historical [POC task record](Docs/poc/task.md) preserves the original path: `POC-1 → POC-2 → … → POC-6` (first MP4) → `POC-9` (first agent draft) → `POC-12` (agent edits survive recapture) → `POC-13–POC-15` (adversarial evaluation and gate decision).
 
 ---
 

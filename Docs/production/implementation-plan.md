@@ -1,5 +1,7 @@
 # Release Replay Production Implementation Plan
 
+**SUPERSEDED.** Archived in place for reference. The [active execution plan](../v2/implementation-plan.md) governs sequencing. Historical stack choices and gates are not authorized work orders.
+
 > **Superseded for sequencing by [`../v2/implementation-plan.md`](../v2/implementation-plan.md).** Retained as historical production planning only. It is not authorized for execution.
 
 > **Conditional plan only:** No task after `PROD-0` may start until the POC, external product validation, and scope-reconfirmation gates pass.
